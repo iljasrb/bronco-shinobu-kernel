@@ -92,8 +92,9 @@ M1 — DTS skeleton. Write `sm8475.dtsi` (sm8450 base + cape deltas) and
 `kernel-devicetrees/qcom/cape-bronco-*.dts*`, with `qcom,msm-id`/`board-id`,
 `simplefb`, UFS, USB gadget. Goal: enumerate as much as possible.
 
-M2 — Go/no-go on hardware. Flash a header-v4 `boot.img` carrying the mainline
-Image + DTB, with `simplefb` console. Success = kernel messages on screen and
+M2 — Go/no-go on hardware. Flash a header-v4 `boot.img` with the mainline
+Image plus the DTB delivered through `dtbo` (see the boot contract above),
+built with `simplefb` console. Success = kernel messages on screen and
 USB/adb up. Failure (silent hang) = ABL is clobbering the DT → port
 `uniLoader` (SM8450 target already exists) so the DT never leaves our control.
 
