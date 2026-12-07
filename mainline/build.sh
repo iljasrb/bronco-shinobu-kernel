@@ -30,6 +30,31 @@ readonly clang_dir="${ANDROID_CLANG_DIR:-$root_dir/$ANDROID_CLANG_PATH}"
 readonly jobs="${JOBS:-$(nproc)}"
 readonly fragment="$root_dir/mainline/bronco.config"
 
+# The vendor product's sync-sources.sh fetches the clang pinned in
+# sources.env; this branch pins a different one, so fetch it on demand.
+ensure_clang() {
+    [[ -z "${ANDROID_CLANG_DIR:-}" ]] || return 0
+    [[ -x "$clang_dir/bin/clang" ]] && return 0
+
+    local repository_dir="$root_dir/tools/android-clang"
+    [[ "$ANDROID_CLANG_REVISION" =~ ^[0-9a-f]{40}$ ]] || {
+        printf 'ANDROID_CLANG_REVISION is not pinned in %s\n' "$manifest" >&2
+        exit 1
+    }
+    if [[ ! -d "$repository_dir/.git" ]]; then
+        mkdir -p "$repository_dir"
+        git init -q "$repository_dir"
+        git -C "$repository_dir" remote add origin "$ANDROID_CLANG_REPOSITORY"
+    fi
+    printf 'Fetching %s %s\n' "$ANDROID_CLANG_DIRECTORY" "$ANDROID_CLANG_REVISION"
+    git -C "$repository_dir" fetch --filter=blob:none --depth 1 origin \
+        "$ANDROID_CLANG_REVISION"
+    git -C "$repository_dir" sparse-checkout set "$ANDROID_CLANG_DIRECTORY"
+    git -C "$repository_dir" checkout --detach FETCH_HEAD
+}
+
+ensure_clang
+
 [[ -x "$clang_dir/bin/clang" ]] || {
     printf 'clang is missing at %s/bin/clang\n' "$clang_dir" >&2
     exit 1
