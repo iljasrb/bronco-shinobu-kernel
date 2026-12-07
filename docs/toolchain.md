@@ -1,0 +1,127 @@
+# Toolchain and kernel tree
+
+Short answer:
+
+- **Clang:** we moved to the newest AOSP prebuilt that builds this kernel
+  cleanly, `clang-r614150` (LLVM **23.0.1**, tag `android-17.0.0_r2`). Evidence
+  below; the only thing left is a boot test on hardware.
+- **Kernel tree:** the vendor product keeps pinning
+  `LineageOS/android_kernel_motorola_sm8475` and fetching it (see "Why not
+  vendor the tree"). The *upstream* tree lives on the `mainline` branch.
+
+## Clang
+
+AOSP publishes prebuilts on release tags only — `refs/heads/main` of
+`platform/prebuilts/clang/host/linux-x86` is stale and stops at
+`clang-r547379`, so the pin must be a tag plus a directory name.
+
+| directory | version | where |
+|---|---|---|
+| `clang-r547379` | 20.0.0 | `android-17.0.0_r1`, `_r2` |
+| `clang-r563880c` | 21.0.0 | `android-17.0.0_r1` (dropped in `_r2`) |
+| `clang-r584948` | 22.0.0 | `android-17.0.0_r1` — the previous pin |
+| `clang-r584948b` | 22.0.1 | `android-17.0.0_r1`, `_r2` |
+| `clang-r596125` | 22.0.2 | `android-17.0.0_r1`, `_r2` |
+| `clang-r614150` | 23.0.1 | `android-17.0.0_r2` — **current pin** |
+
+`sources.env` now pins `ANDROID_CLANG_REF=android-17.0.0_r2`,
+`ANDROID_CLANG_REVISION=f2a51799ed27862d57ebe4e6411f4d6b41f89dd7` (the peeled
+tag commit) and `ANDROID_CLANG_DIRECTORY=clang-r614150`.
+`./sync-sources.sh --pull-latest clang --pins-only` resolves the tag to exactly
+that commit.
+
+### Evidence for the bump
+
+Built the whole kernel twice from scratch, same `.config` inputs, differing
+only in the compiler (`out/` = 22.0.0, `out-clang23/` = 23.0.1):
+
+| | 22.0.0 (`r584948`) | 23.0.1 (`r614150`) |
+|---|---|---|
+| compiler warnings | 0 | **0** |
+| errors | 0 | **0** |
+| modules built | 317 | **317** |
+| `kernel.release` | `5.10.272-android12-0-g184ff4a88320-dirty` | identical |
+| `.config` differences | — | only `CONFIG_CC_VERSION_TEXT` / `CONFIG_CLANG_VERSION` / `CONFIG_AS_VERSION` |
+| exported symbols | 16572 | 16572 |
+| **symbol CRCs, export type, namespace** | — | **identical for all 16572** |
+| `arch/arm64/boot/Image` | 41,443,452 B | 41,443,452 B (different content) |
+| `vmlinux` | 555,286,928 B | 555,752,808 B (+0.08%) |
+
+`Module.symvers` comparison (script: `awk` on columns symbol, CRC, export,
+namespace, sorted) shows **zero** differing lines, so `genksyms` output is
+unaffected and the ROM's prebuilt `vendor_dlkm` modules still resolve against
+this kernel. ThinLTO + `CFI_CLANG` + `CFI_CLANG_SHADOW` are all still enabled;
+no `-Wno-*` workarounds were needed (which is why the upgrade stops here and
+not at a trunk toolchain: clang ≥ 20 is where `-Wunused-but-set-variable` and
+fortify-string usually start biting on 5.10, and this tree did not need it).
+
+### Residual risk before shipping
+
+The build is ABI-identical, but two things can only be settled on the phone:
+
+1. Boot + full `vendor_dlkm` load (the modules call back into the kernel; a
+   mismatch shows up as a symbol error in `dmesg`, not at build time).
+2. `CFI_CLANG` type hashes across the kernel↔module boundary. Those are
+   compiler-derived and are *not* covered by `Module.symvers`. If the vendor
+   modules were built with a different CFI scheme this breaks with clang 22 as
+   well — but a compiler major bump is exactly the change most likely to
+   surface it, so boot-test before publishing.
+3. Sanity: `dmesg | grep -i cfi` should be clean.
+
+Rollback is a three-line revert of `ANDROID_CLANG_REF` / `_REVISION` /
+`_DIRECTORY` / `_PATH` in `sources.env` back to `android-17.0.0_r1` +
+`29182889399818f97baa65ea238c80e8117981eb` + `clang-r584948`.
+
+Alternatives considered and rejected: `clang-r596125` (22.0.2, same major,
+strictly less new than the pin we verified), `clang-r584948b` (22.0.1, same),
+ZyCromerZ/WeebX and Neutron-Toolchains builds (trunk toolchains, no
+KMI/GKI validation, and this kernel must keep the vendor module ABI), plain
+llvm.org releases (no Android patches, no bundled binutils).
+
+### Local build environment gotcha (not a clang issue)
+
+On a host whose OpenSSL has no ENGINE API (Arch, OpenSSL 4.x), a **fresh** out
+directory fails at `scripts/extract-cert`:
+
+```
+undefined reference to `ENGINE_load_builtin_engines'
+```
+
+`scripts/extract-cert.c` only avoids that code path under
+`OPENSSL_IS_BORINGSSL`, so build with
+`HOSTCFLAGS=-DOPENSSL_IS_BORINGSSL ./build.sh` locally, or build inside the
+`flake.nix` dev shell. The CI runners (Ubuntu 24.04, OpenSSL 3.0) are
+unaffected. An existing `out/` hides the problem because the host tool is
+already built.
+
+## Kernel tree
+
+Today `sources.env` pins `LineageOS/android_kernel_motorola_sm8475` at a full
+40-character revision and `sync-sources.sh` fetches that exact commit with
+`--depth 1` (plus `--filter=blob:none` for the clang checkout). The pinned
+revision is not a moving branch: the tree a build uses is reproducible and
+recorded in `out/build-manifest`, and `update.yml` opens a pull request with a
+candidate build before any pin changes.
+
+### Why not vendor the tree into this repository
+
+- The qcom 5.10 tree is ~1.4 GB of shallow checkout; a full-history clone is
+  several GB. Committing it makes every clone of this repository pay for it,
+  and GitHub warns above 1 GB per repository (and hard-limits individual
+  files).
+- It would fork us from the LineageOS tree, so their `lineage-24.0` updates
+  (which track the ROM's kernel; the ROM's ramdisk and modules are built for
+  it) would have to be merged by hand.
+- The pin + manifest already give provenance: `out/build-manifest` records the
+  kernel, devicetree, BakaSU, SUSFS, NoMount, AnyKernel3, mkbootimg and clang
+  revisions plus every patch hash.
+
+If offline builds ever matter, the cheap option is a local
+`--reference`/mirror clone (or a tarball in CI cache) rather than a commit.
+
+### The upstream tree is a separate branch
+
+The mainline (upstream Linux 7.x) product keeps its own tree, pins and build
+path — see `mainline/` and `docs/mainline/README.md`. It is not a different
+revision of the vendor tree: different kernel, different userspace, different
+packaging.
