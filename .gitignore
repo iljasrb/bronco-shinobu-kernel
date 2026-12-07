@@ -14,3 +14,5 @@
 /tools/
 /.ccache/
 
+/linux-mainline/
+/out-mainline/
