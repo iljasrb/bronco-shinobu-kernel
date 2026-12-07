@@ -78,6 +78,42 @@ ZyCromerZ/WeebX and Neutron-Toolchains builds (trunk toolchains, no
 KMI/GKI validation, and this kernel must keep the vendor module ABI), plain
 llvm.org releases (no Android patches, no bundled binutils).
 
+### The mainline tree needs LLVM 22, not 23
+
+The pin above applies to the **vendor 5.10 product**. Upstream Linux 7.3
+does not build with LLVM 23, so `mainline/sources.env` pins `clang-r596125`
+(22.0.2) instead.
+
+Cause: 7.3 enables compiler context analysis by default
+(`CONFIG_WARN_CONTEXT_ANALYSIS=y`, `scripts/Makefile.context-analysis`) and
+compiles with `-fexperimental-late-parse-attributes` so that annotations like
+
+```c
+struct blk_holder_ops {
+        void (*mark_dead)(struct block_device *bdev, bool surprise)
+                __releases(&bdev->bd_holder_lock);
+```
+
+can name a parameter inside a member declaration. LLVM 23 still accepts the
+flag but parses those attributes eagerly again, so `bdev` is undeclared at
+that point:
+
+```
+include/linux/blkdev.h:1664:15: error: use of undeclared identifier 'bdev'
+make[4]: *** [.../scripts/Makefile.build:290: block/bdev.o] Error 1
+```
+
+Verified by compiling `block/bdev.o` of Linux 7.3.8 with three toolchains:
+
+| clang | result |
+|---|---|
+| `clang-r584948` (22.0.0) | builds |
+| `clang-r596125` (22.0.2) | builds |
+| `clang-r614150` (23.0.1) | 4 errors, as above |
+
+So the two products legitimately sit on different LLVM majors until upstream
+drops or fixes the late-parse dependency.
+
 ### Local build environment gotcha (not a clang issue)
 
 On a host whose OpenSSL has no ENGINE API (Arch, OpenSSL 4.x), a **fresh** out
