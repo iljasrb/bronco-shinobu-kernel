@@ -3,7 +3,16 @@ name: build
 on:
   push:
     branches: [main, dev, experimental]
+    # Docs-only changes don't affect the kernel; don't burn a full build.
+    paths-ignore:
+      - 'README.md'
+      - '*.md'
+      - 'docs/**'
   pull_request:
+    paths-ignore:
+      - 'README.md'
+      - '*.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
