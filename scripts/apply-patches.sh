@@ -13,8 +13,10 @@ readonly patch_dir="$root_dir/patches"
 source "$source_manifest"
 
 readonly kernel_dir="$root_dir/$KERNEL_DIRECTORY"
-[[ -d "$kernel_dir/.git" ]] || {
-    printf 'kernel source repository is missing at %s\n' "$kernel_dir" >&2
+# experimental vendors kernel/ in this repo (no nested .git); the main
+# branch clones it as a separate repository. Accept either layout.
+git -C "$kernel_dir" rev-parse --git-dir >/dev/null 2>&1 || {
+    printf 'kernel source is missing at %s\n' "$kernel_dir" >&2
     exit 1
 }
 
@@ -26,16 +28,25 @@ grep -qx "# SUSFS_REVISION=$SUSFS_REVISION" "$patch_dir/0001-susfs.patch" || {
 for patch in "$patch_dir"/*.patch; do
     patch_name="${patch#"$patch_dir"/}"
 
-    if git -C "$kernel_dir" apply --reverse --check "$patch" 2>/dev/null; then
+    # Patches are rooted at the kernel tree. Standalone clone (main):
+    # apply inside kernel/. Vendored in this repo (experimental): apply
+    # from the project root with --directory=kernel.
+    if [[ -e "$kernel_dir/.git" ]]; then
+        apply_cmd=(git -C "$kernel_dir" apply)
+    else
+        apply_cmd=(git -C "$root_dir" apply --directory="$KERNEL_DIRECTORY")
+    fi
+
+    if "${apply_cmd[@]}" --reverse --check "$patch" 2>/dev/null; then
         printf 'Kernel patch already applied: %s\n' "$patch_name"
         continue
     fi
 
-    if ! git -C "$kernel_dir" apply --check "$patch"; then
+    if ! "${apply_cmd[@]}" --check "$patch"; then
         printf 'cannot apply kernel patch: %s\n' "$patch_name" >&2
         exit 1
     fi
 
     printf 'Applying kernel patch: %s\n' "$patch_name"
-    git -C "$kernel_dir" apply "$patch"
+    "${apply_cmd[@]}" "$patch"
 done
