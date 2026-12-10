@@ -160,17 +160,21 @@ If offline builds ever matter, the cheap option is a local
 The `experimental` branch deliberately departs from the model above for
 fast iteration: the kernel source is vendored directly on the branch as an
 import series (snapshot at the `sources.env` pin, then one commit per
-`patches/0002`–`0011` patch), and BakaSU is a git submodule at `KernelSU/`
-pinned by gitlink. Everything else (devicetrees, NoMount, AnyKernel3,
-mkbootimg, clang, and the generated SUSFS patch) keeps the pin/clone flow
-in `sync-sources.sh`; `apply-patches.sh` skips the already-applied patches
-by reverse-check and still applies SUSFS at build time.
+feature patch — KMI label, BBRv3, ADIOS, DroidSpaces ABI, NTSync, Reflex,
+tuning bundles, CVE backports, BORE, unicode fix), and BakaSU is a git
+submodule at `KernelSU/` pinned by gitlink. Commits are the single source
+of truth for kernel changes on this branch; `patches/` contains only the
+generated SUSFS patch (`0001`), which `apply-patches.sh` applies at build
+time so the `refresh-susfs.sh` regeneration flow keeps working. Everything
+else (devicetrees, NoMount, AnyKernel3, mkbootimg, clang) keeps the
+pin/clone flow in `sync-sources.sh`.
 
 Trade-offs accepted on this branch only: clones pay for the ~1.4 GB tree
 (compressed in `.git`), and merging `experimental` into `main` would make
 that permanent — hence the pin model stays for the release product.
-Following a new LineageOS pin means re-importing the snapshot and replaying
-the patch commits on top (cherry-pick), then updating `KERNEL_REVISION`.
+Following a new LineageOS pin means re-importing the snapshot and
+cherry-picking the patch-commit series on top, then updating
+`KERNEL_REVISION`.
 
 ### The upstream tree is a separate branch
 

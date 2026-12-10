@@ -3,7 +3,7 @@
 Custom Linux 5.10 kernel for the Motorola ThinkPhone (`bronco`) on LineageOS
 24.0 (Android 17), with BakaSU, SUSFS v2.4.0 and NoMount.
 
-Features beyond stock (`patches/0003`–`0014`, built in):
+Features beyond stock (vendored kernel commits on this branch, built in):
 
 - **Networking:** BBRv3 + PLB as the default TCP congestion control (BBRv1
   stays selectable via `sysctl net.ipv4.tcp_congestion_control`), and
