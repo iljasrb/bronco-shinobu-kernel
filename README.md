@@ -1,43 +1,57 @@
 # ThinkPhone Shinobu Kernel
 
-Custom Linux 5.10 kernel for the Motorola ThinkPhone (`bronco`) on LineageOS
-24.0 (Android 17), with BakaSU, SUSFS v2.4.0 and NoMount.
+This kernel is a custom Linux 5.10 kernel.
+Use it only on the Motorola ThinkPhone (`bronco`).
 
-Features beyond stock (vendored kernel commits on this branch, built in):
+## Features
 
-- **Networking:** BBRv3 + PLB as the default TCP congestion control (BBRv1
-  stays selectable via `sysctl net.ipv4.tcp_congestion_control`), and
-  `fq_codel` as the default qdisc for BBR pacing.
-- **Storage/CPU:** the ADIOS I/O scheduler (opt-in per device via
-  `/sys/block/<dev>/queue/scheduler`; `mq-deadline` remains the default), the
-  Reflex cpufreq governor (opt-in; `schedutil` remains the default), and the
-  BORE scheduler (active by default; write `0` to
-  `/proc/sys/kernel/sched_bore` to fall back to stock CFS at runtime),
-  plus small upstream F2FS/scheduler/alarmtimer fixes.
-- **Security:** critical CVE backports for 5.10 (binder/pipe/exec/HID use-
-  after-free fixes; others already present in this tree), the SUSFS unicode
-  bypass fix, and the TTL/HL netfilter target. The build fails if exported
-  symbol CRCs drift from the GKI ABI (`scripts/kmi_check.py`).
-- **Wine:** NTSync driver built in for Winlator/Wine.
-- **Filesystem extras:** CIFS, NFS and SquashFS clients and OverlayFS
-  index/metacopy/redirect-dir built in. (MPTCP is deliberately excluded: it
-  changes `struct tcp_sock` and breaks the vendor module ABI.)
-- **Containers:** DroidSpaces support — PID/IPC/user namespaces, SysV IPC,
-  POSIX mqueue, tmpfs xattr/ACLs, macvlan and IP sets, enabled through
-  `ANDROID_KABI` padding patches so the `android12-5.10` module ABI is
-  unchanged. (`CFS_BANDWIDTH`/`CGROUP_PIDS` stay off deliberately: they would
-  resize core structs and break the ROM's prebuilt vendor modules.)
+| Feature | Function | State |
+|---|---|---|
+| BakaSU root | Gives root access to permitted apps. | Built in |
+| SUSFS v2.4.0 | Hides root traces from apps. | Built in |
+| NoMount | Lets you hide mounts from apps. | Built in |
+| BBRv3 + PLB | Controls TCP congestion. BBRv1 stays available. | Default on |
+| `fq_codel` qdisc | Paces BBR traffic. | Default on |
+| BORE scheduler | Schedules tasks for low latency. Write `0` to `/proc/sys/kernel/sched_bore` to stop BORE. | Default on |
+| Reflex governor | Sets CPU frequency from measured demand. | Opt-in |
+| ADIOS scheduler | Schedules I/O for low latency under load. | Opt-in |
+| CVE backports | Fixes use-after-free defects in binder, pipe, exec, and HID. | Built in |
+| Unicode fix | Stops unicode spelling tricks against SUSFS path hiding. | Built in |
+| TTL/HL target | Lets you change IP TTL and hop limit values. | Built in |
+| NTSync | Gives Wine and Winlator fast NT sync primitives. | Built in |
+| DroidSpaces support | Lets you run Linux containers. You get PID, IPC, and user namespaces, SysV IPC, POSIX mqueue, macvlan, and IP sets. | Built in |
+| CIFS client | Lets you access SMB shares. | Built in |
+| NFS client | Lets you access NFS shares. | Built in |
+| SquashFS | Lets you mount SquashFS images. | Built in |
+| OverlayFS options | Turns on index, metacopy, and redirect-dir features. | Built in |
+| Tuning fixes | Improves F2FS, wakeup timing, the idle-CPU scan, and page zeroing. | Built in |
+| KMI gate | The build stops if symbol CRCs change. Vendor modules keep working. | Build only |
+
+## Exclusions
+
+The kernel does not include MPTCP.
+MPTCP changes `struct tcp_sock`.
+The change breaks vendor modules.
+
+The kernel does not include `CFS_BANDWIDTH` or `CGROUP_PIDS`.
+These options resize core structures.
+The size change breaks vendor modules.
 
 ## Compatibility
 
-An exact LineageOS version/build match is recommended but not necessary. The
-installer warns and continues on a mismatch. Use only on `bronco`.
+Use the exact LineageOS build if possible.
+An exact match is not mandatory.
+The installer shows a warning for a mismatch.
+The installer continues after the warning.
 
 ## Download
 
-Download the latest `.img`, `-anykernel3.zip` and `.sha` files from
-[Releases](https://github.com/iljasrb/bronco-shinobu-kernel/releases). Check
-`INFO.md` for the validated build and hashes. Verify before flashing:
+Download the `.img` file, the `-anykernel3.zip` file, and the `.sha` files
+from [Releases](https://github.com/iljasrb/bronco-shinobu-kernel/releases).
+Read `INFO.md` for the validated build.
+Read `INFO.md` for the file hashes.
+
+Verify the files before you flash them:
 
 ```sh
 sha256sum -c shinobu-kernel-*.img.sha
@@ -46,21 +60,37 @@ sha256sum -c shinobu-kernel-*-anykernel3.zip.sha
 
 ## Install with AnyKernel3
 
-The ZIP can be installed from BakaSU's kernel flash screen or from recovery
-(install/apply update, or `adb sideload shinobu-kernel-*-anykernel3.zip`).
+Do this procedure:
 
-It replaces only the kernel and preserves the ramdisk, cmdline and DTB. After
-an OTA, select the inactive slot in BakaSU before rebooting. The kernel does not
-survive an OTA by itself. Do not use BakaSU's LKM "Install to inactive slot
-(After OTA)" flow; this kernel already contains BakaSU.
+1. Open the BakaSU kernel flash screen.
+2. Or, open recovery and select install or apply update.
+3. Or, type `adb sideload shinobu-kernel-*-anykernel3.zip`.
 
-The kernel advertises **android12-5.10**, matching its actual module ABI, so
-KMI-aware managers choose the matching module. The AnyKernel3 ZIP replaces only
-the kernel and needs no LKM/KMI selection.
+The ZIP replaces only the kernel.
+The ZIP keeps the ramdisk, the cmdline, and the DTB.
+
+After an OTA update, do this procedure:
+
+1. Open BakaSU.
+2. Select the inactive slot.
+3. Reboot the device.
+
+An OTA update removes this kernel.
+You must flash the kernel again after each OTA update.
+
+Do not use the BakaSU LKM workflow "Install to inactive slot (After OTA)".
+This kernel already contains BakaSU.
+
+The kernel reports `android12-5.10`.
+The report matches the module ABI of this kernel.
+Managers that know the KMI select the correct module.
+The ZIP needs no LKM or KMI selection.
 
 ## Install with fastboot
 
-Requires an unlocked bootloader.
+You must have an unlocked bootloader.
+
+Do this procedure:
 
 ```sh
 adb reboot bootloader
@@ -70,22 +100,27 @@ fastboot reboot
 
 ## Rollback
 
+Do this procedure:
+
 ```sh
 fastboot getvar current-slot
 fastboot flash boot_<slot> <stock-boot.img>
 fastboot reboot
 ```
 
-Use a stock boot image known to work on the current LineageOS build.
+Use a stock boot image.
+The stock boot image must match your LineageOS build.
 
 ## Root and NoMount
 
-Install the [BakaSU manager](https://bakasu.org/guide/install). For NoMount,
-install its [metamodule](https://github.com/maxsteeel/nomount/releases) and use
-only one mounting metamodule. Check root with:
+Install the [BakaSU manager](https://bakasu.org/guide/install).
+Install the NoMount [metamodule](https://github.com/maxsteeel/nomount/releases).
+Use only one mounting metamodule.
+
+Check root access:
 
 ```sh
 adb shell 'su -c id'
 ```
 
-It must contain `uid=0(root)` and `u:r:ksu:s0`.
+The output must contain `uid=0(root)` and `u:r:ksu:s0`.
