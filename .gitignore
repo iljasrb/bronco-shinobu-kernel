@@ -6,9 +6,7 @@
 /inputs/*.img
 /sm8475-devicetrees
 /kernel-devicetrees/qcom/Kbuild
-/kernel/
 /kernel-devicetrees/
-/KernelSU/
 /NoMount/
 /AnyKernel3/
 /tools/
