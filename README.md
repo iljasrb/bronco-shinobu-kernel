@@ -3,15 +3,21 @@
 Custom Linux 5.10 kernel for the Motorola ThinkPhone (`bronco`) on LineageOS
 24.0 (Android 17), with BakaSU, SUSFS v2.4.0 and NoMount.
 
-Features beyond stock (`patches/0003`–`0010`, built in):
+Features beyond stock (`patches/0003`–`0014`, built in):
 
 - **Networking:** BBRv3 + PLB as the default TCP congestion control (BBRv1
   stays selectable via `sysctl net.ipv4.tcp_congestion_control`), and
   `fq_codel` as the default qdisc for BBR pacing.
 - **Storage/CPU:** the ADIOS I/O scheduler (opt-in per device via
-  `/sys/block/<dev>/queue/scheduler`; `mq-deadline` remains the default) and
-  the Reflex cpufreq governor (opt-in; `schedutil` remains the default),
+  `/sys/block/<dev>/queue/scheduler`; `mq-deadline` remains the default), the
+  Reflex cpufreq governor (opt-in; `schedutil` remains the default), and the
+  BORE scheduler (active by default; write `0` to
+  `/proc/sys/kernel/sched_bore` to fall back to stock CFS at runtime),
   plus small upstream F2FS/scheduler/alarmtimer fixes.
+- **Security:** critical CVE backports for 5.10 (binder/pipe/exec/HID use-
+  after-free fixes; others already present in this tree), the SUSFS unicode
+  bypass fix, and the TTL/HL netfilter target. The build fails if exported
+  symbol CRCs drift from the GKI ABI (`scripts/kmi_check.py`).
 - **Wine:** NTSync driver built in for Winlator/Wine.
 - **Filesystem extras:** CIFS, NFS and SquashFS clients and OverlayFS
   index/metacopy/redirect-dir built in. (MPTCP is deliberately excluded: it

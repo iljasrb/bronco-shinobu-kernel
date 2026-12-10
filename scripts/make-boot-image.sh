@@ -67,10 +67,23 @@ readonly kernel_release="$(<"$kernel_release_file")"
 # The input boot image carries LineageOS's kernel release, while this kernel's
 # config advertises its actual KMI. The label may therefore differ, but the
 # version and git revision must agree: the ramdisk, cmdline and DTB come from
-# the input image and belong to the kernel built here.
+# the input image and belong to the kernel built here. When kernel/ is
+# vendored in this repo (experimental), its git suffix derives from this
+# repo's HEAD instead of the LineageOS pin, so only the version prefix is
+# comparable there; the standalone-clone layout keeps the strict check.
 normalized_release() {
     local release="${1%-dirty}"
-    printf '%s\n' "$release" | sed -E 's/-android[0-9]+-/-android-/'
+    if [[ -e "$root_dir/$KERNEL_DIRECTORY/.git" ]]; then
+        printf '%s\n' "$release" | sed -E 's/-android[0-9]+-/-android-/'
+    else
+        # Vendored: git suffixes are incomparable across repos; compare
+        # only the kernel version, requiring an android KMI label.
+        if [[ "$release" == *-android* ]]; then
+            printf '%s-android\n' "${release%%-*}"
+        else
+            printf '%s\n' "$release"
+        fi
+    fi
 }
 [[ "$(normalized_release "$kernel_release")" == "$(normalized_release "$input_kernel_release")" ]] || {
     printf 'input boot image kernel release is %s; built kernel release is %s\n' \

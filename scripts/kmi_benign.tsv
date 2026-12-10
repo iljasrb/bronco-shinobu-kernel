@@ -1,0 +1,2 @@
+# symbol	models (fnmatch globs, comma-separated)	reason a CRC change or missing export cannot stop a stock module from loading
+__stack_chk_guard	*	CONFIG_STACKPROTECTOR_PER_TASK=y: the guard is per-task and the global __stack_chk_guard is not exported in this config (abi_gki_aarch64.xml lists it; verified sole missing symbol, 0 CRC changes on android12-5.10)

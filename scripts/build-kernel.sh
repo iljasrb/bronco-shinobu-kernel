@@ -148,7 +148,9 @@ config_flags=(
     --enable SQUASHFS \
     --enable OVERLAY_FS_INDEX \
     --enable OVERLAY_FS_METACOPY \
-    --enable OVERLAY_FS_REDIRECT_DIR
+    --enable OVERLAY_FS_REDIRECT_DIR \
+    --enable SCHED_BORE \
+    --enable NETFILTER_XT_TARGET_HL
 )
 # shellcheck disable=SC2206  # EXTRA_KCONFIG is a whitespace separated list
 config_flags+=(${EXTRA_KCONFIG:-})
@@ -207,7 +209,7 @@ for option in KSU KSU_SUSFS KEYS NOMOUNT WQ_POWER_EFFICIENT_DEFAULT \
     TCP_CONG_BBR3 DEFAULT_BBR3 MQ_IOSCHED_ADIOS NTSYNC CPU_FREQ_GOV_REFLEX \
     SYSVIPC POSIX_MQUEUE PID_NS IPC_NS USER_NS \
     CIFS NFS_FS SQUASHFS OVERLAY_FS_INDEX OVERLAY_FS_METACOPY \
-    OVERLAY_FS_REDIRECT_DIR; do
+    OVERLAY_FS_REDIRECT_DIR SCHED_BORE NETFILTER_XT_TARGET_HL; do
     grep -qx "CONFIG_${option}=y" "$out_dir/.config" || {
         printf 'required CONFIG_%s=y missing after olddefconfig\n' "$option" >&2
         exit 1
@@ -230,3 +232,17 @@ build_targets=(Image dtbs)
 [[ -n "${SKIP_MODULES:-}" ]] || build_targets+=(modules)
 
 make "${make_args[@]}" -j"$jobs" "${build_targets[@]}"
+
+# KMI gate (experimental): fail the build if exported symbol CRCs drift
+# from the GKI ABI shipped in the kernel tree, which would stop the ROM's
+# prebuilt vendor modules from loading. Needs the modules target; with
+# SKIP_MODULES=1 Module.symvers is not produced and the check is skipped.
+if [[ -z "${SKIP_MODULES:-}" && -f "$out_dir/Module.symvers" ]]; then
+    OP_MODEL=bronco python3 "$root_dir/scripts/kmi_check.py" \
+        "$kernel_dir/android/abi_gki_aarch64.xml" \
+        "$out_dir/Module.symvers" \
+        "$out_dir/kmi-report.txt" || {
+        printf 'KMI check failed; report in %s/kmi-report.txt\n' "$out_dir" >&2
+        exit 1
+    }
+fi

@@ -213,7 +213,8 @@ cp "$TEST_UPSTREAM/${url##*/kernel_patches/}" "$output"
               "CONFIG_POSIX_MQUEUE=y", "CONFIG_PID_NS=y", "CONFIG_IPC_NS=y",
               "CONFIG_USER_NS=y", "CONFIG_CIFS=y", "CONFIG_NFS_FS=y",
               "CONFIG_SQUASHFS=y", "CONFIG_OVERLAY_FS_INDEX=y",
-              "CONFIG_OVERLAY_FS_METACOPY=y", "CONFIG_OVERLAY_FS_REDIRECT_DIR=y"]
+              "CONFIG_OVERLAY_FS_METACOPY=y", "CONFIG_OVERLAY_FS_REDIRECT_DIR=y",
+              "CONFIG_SCHED_BORE=y", "CONFIG_NETFILTER_XT_TARGET_HL=y"]
     for missing in (None, *config):
         (root / ".config").write_text("\n".join(line for line in config if line != missing) + "\n")
         run("bash", "-c", 'set -eu; out_dir="$1"; ' + guard, "test", str(root), ok=missing is None)
