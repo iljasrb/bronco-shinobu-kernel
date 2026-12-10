@@ -448,6 +448,9 @@ EXPORT_SYMBOL_GPL(put_task_stack);
 
 void free_task(struct task_struct *tsk)
 {
+#ifdef CONFIG_SCHED_BORE
+	sched_bore_free(tsk);
+#endif
 #ifdef CONFIG_SECCOMP
 	WARN_ON_ONCE(tsk->seccomp.filter);
 #endif
@@ -907,6 +910,9 @@ static struct task_struct *dup_task_struct(struct task_struct *orig, int node)
 	stack_vm_area = task_stack_vm_area(tsk);
 
 	err = arch_dup_task_struct(tsk, orig);
+#ifdef CONFIG_SCHED_BORE
+	tsk->se.bore = NULL; /* do not inherit parent's heap BORE state pointer (freed via free_task) */
+#endif
 
 	/*
 	 * arch_dup_task_struct() clobbers the stack-related fields.  Make
