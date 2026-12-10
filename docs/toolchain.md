@@ -155,6 +155,23 @@ candidate build before any pin changes.
 If offline builds ever matter, the cheap option is a local
 `--reference`/mirror clone (or a tarball in CI cache) rather than a commit.
 
+### Experimental branch: vendored kernel, KernelSU submodule
+
+The `experimental` branch deliberately departs from the model above for
+fast iteration: the kernel source is vendored directly on the branch as an
+import series (snapshot at the `sources.env` pin, then one commit per
+`patches/0002`–`0011` patch), and BakaSU is a git submodule at `KernelSU/`
+pinned by gitlink. Everything else (devicetrees, NoMount, AnyKernel3,
+mkbootimg, clang, and the generated SUSFS patch) keeps the pin/clone flow
+in `sync-sources.sh`; `apply-patches.sh` skips the already-applied patches
+by reverse-check and still applies SUSFS at build time.
+
+Trade-offs accepted on this branch only: clones pay for the ~1.4 GB tree
+(compressed in `.git`), and merging `experimental` into `main` would make
+that permanent — hence the pin model stays for the release product.
+Following a new LineageOS pin means re-importing the snapshot and replaying
+the patch commits on top (cherry-pick), then updating `KERNEL_REVISION`.
+
 ### The upstream tree is a separate branch
 
 The mainline (upstream Linux 7.x) product keeps its own tree, pins and build

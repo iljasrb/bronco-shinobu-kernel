@@ -360,9 +360,13 @@ if [[ -n "$pull_target" ]]; then
 fi
 "$pins_only" && exit 0
 
-prepare_repository "$KERNEL_DIRECTORY" "$KERNEL_REPOSITORY" "$KERNEL_REVISION"
+# experimental: kernel/ is vendored directly in this branch (import series
+# on top of the KERNEL_REVISION snapshot; re-import by replacing the tree
+# and replaying the patch commits). KernelSU is a git submodule pinned by
+# gitlink (BAKASU_REVISION mirrors it for the build manifest). Everything
+# else still comes from sources.env pins.
+git -C "$root_dir" submodule update --init --force "$BAKASU_DIRECTORY"
 prepare_repository "$DEVICE_TREE_DIRECTORY" "$DEVICE_TREE_REPOSITORY" "$DEVICE_TREE_REVISION"
-prepare_repository "$BAKASU_DIRECTORY" "$BAKASU_REPOSITORY" "$BAKASU_REVISION"
 prepare_repository "$NOMOUNT_DIRECTORY" "$NOMOUNT_REPOSITORY" "$NOMOUNT_REVISION"
 prepare_repository "$ANYKERNEL3_DIRECTORY" "$ANYKERNEL3_REPOSITORY" "$ANYKERNEL3_REVISION"
 prepare_repository "$MKBOOTIMG_DIRECTORY" "$MKBOOTIMG_REPOSITORY" "$MKBOOTIMG_REVISION"
