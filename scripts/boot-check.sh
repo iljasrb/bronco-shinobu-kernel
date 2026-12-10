@@ -33,7 +33,7 @@ case "$feature" in
     tcp-cc)
         cc="$(adb shell "sysctl -n net.ipv4.tcp_congestion_control" | tr -d '\r')"
         echo "tcp_congestion_control=$cc"
-        [[ "$cc" == "bbr" ]]
+        [[ "$cc" == "bbr3" ]]
         ;;
     susfs)
         cfg="$(adb shell 'zcat /proc/config.gz 2>/dev/null | grep -c "^CONFIG_KSU_SUSFS=y" || true' | tr -d '\r')"

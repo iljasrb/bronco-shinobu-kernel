@@ -10,6 +10,7 @@
       buildPackages = with pkgs; [
         android-tools
         bc
+        ccache
         bison
         cpio
         curl

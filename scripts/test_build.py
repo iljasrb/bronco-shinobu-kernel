@@ -204,9 +204,16 @@ cp "$TEST_UPSTREAM/${url##*/kernel_patches/}" "$output"
     assert "release=false" in output.read_text()
 
     build = (repo / "scripts/build-kernel.sh").read_text()
-    guard = 'for option in ' + build.split('for option in ', 1)[1].split('\nrm -f ', 1)[0]
+    guard = ('for option in ' +
+             build.split('for option in ', 1)[1].split('\ndone\n', 1)[0] + '\ndone\n')
     config = ["CONFIG_KSU=y", "CONFIG_KSU_SUSFS=y", "CONFIG_KEYS=y", "CONFIG_NOMOUNT=y",
-              "CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y"]
+              "CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y", "CONFIG_TCP_CONG_BBR3=y",
+              "CONFIG_DEFAULT_BBR3=y", "CONFIG_MQ_IOSCHED_ADIOS=y", "CONFIG_NTSYNC=y",
+              "CONFIG_CPU_FREQ_GOV_REFLEX=y", "CONFIG_SYSVIPC=y",
+              "CONFIG_POSIX_MQUEUE=y", "CONFIG_PID_NS=y", "CONFIG_IPC_NS=y",
+              "CONFIG_USER_NS=y", "CONFIG_CIFS=y", "CONFIG_NFS_FS=y",
+              "CONFIG_SQUASHFS=y", "CONFIG_OVERLAY_FS_INDEX=y",
+              "CONFIG_OVERLAY_FS_METACOPY=y", "CONFIG_OVERLAY_FS_REDIRECT_DIR=y"]
     for missing in (None, *config):
         (root / ".config").write_text("\n".join(line for line in config if line != missing) + "\n")
         run("bash", "-c", 'set -eu; out_dir="$1"; ' + guard, "test", str(root), ok=missing is None)

@@ -1,0 +1,369 @@
+# Small backports bundle 2:
+# - arm64/lib: align clear_page() to 16 bytes (Sultan Alsawaf; clear_page is
+#   hot with INIT_ON_ALLOC_DEFAULT_ON=y)
+# - PM: avoid repeated s2idle wake attempts in pm_system_wakeup()
+#   (Sultan Alsawaf)
+# - PM: freeze timeout 20s -> 1s for Android and ignore userspace changes
+#   (Sultan Alsawaf, as shipped on Pixel kernels)
+# - sched/fair: disable CACHE_HOT_BUDDY (Sultan Alsawaf; DynamIQ DSU keeps
+#   L2/L3 locality intra-cluster). Hunk hand-applied: the upstream-derived
+#   patch context does not match this tree.
+# - ptrace: backport the upstream ptrace_message race fix (pass the message
+#   through ptrace_notify/ptrace_stop instead of publishing it via
+#   current->ptrace_message before the tracer stops). Internal signatures
+#   only; ptrace_notify is not exported.
+# - lib/math: faster int_sqrt() algorithm (FlyFrog StatixOS patch)
+# Sources: WildKernels/kernel_patches common/{clear_page_16bytes_align,
+# avoid_extra_s2idle_wake_attempts,reduce_freeze_timeout,
+# disable_cache_hot_buddy,int_sqrt}.patch and
+# WildKernels/kernel_patches/gki_ptrace.patch.
+commit 059262d116257e11fe35393d5655412df1131a76
+Author: Sultan Alsawaf <sultan@kerneltoast.com>
+Date:   Thu May 25 21:17:48 2023 -0700
+
+    arm64: Align clear_page() to 16 bytes
+    
+    With automatic zeroing of pages upon allocation enabled, time spent in
+    clear_page() is significant according to perf top. Since clear_page() is
+    used in loops, align it to 16 bytes, which significantly reduces CPU time
+    spent in clear_page()
+    
+    Signed-off-by: Sultan Alsawaf <sultan@kerneltoast.com>
+
+diff --git a/arch/arm64/lib/clear_page.S b/arch/arm64/lib/clear_page.S
+index 1fd5d790ab80..931dd4be6593 100644
+--- a/arch/arm64/lib/clear_page.S
++++ b/arch/arm64/lib/clear_page.S
+@@ -14,6 +14,7 @@
+  * Parameters:
+  *	x0 - dest
+  */
++	.p2align 4
+ SYM_FUNC_START_PI(clear_page)
+ 	mrs	x1, dczid_el0
+ 	tbnz	x1, #4, 2f	/* Branch if DC ZVA is prohibited */
+From d7b472cd88bfb58b75792f3e8c5ecbfe384a55d7 Mon Sep 17 00:00:00 2001
+From: Sultan Alsawaf <sultan@kerneltoast.com>
+Date: Tue, 3 May 2022 23:32:26 -0700
+Subject: [PATCH] PM / wakeup: Avoid excessive s2idle wake attempts in
+ pm_system_wakeup()
+
+Calling s2idle_wake() once after pm_abort_suspend is incremented is all
+that's needed to wake up from s2idle. Avoid multiple unnecessary attempts
+to wake from s2idle by only doing the wakeup when pm_abort_suspend hits 1.
+The s2idle machinery already provides the synchronization needed to make
+this safe.
+
+Signed-off-by: Sultan Alsawaf <sultan@kerneltoast.com>
+---
+ drivers/base/power/wakeup.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/base/power/wakeup.c b/drivers/base/power/wakeup.c
+index 770bb04b7ed8b..093fad92e8e51 100644
+--- a/drivers/base/power/wakeup.c
++++ b/drivers/base/power/wakeup.c
+@@ -935,8 +935,8 @@ EXPORT_SYMBOL_GPL(pm_wakeup_pending);
+ 
+ void pm_system_wakeup(void)
+ {
+-	atomic_inc(&pm_abort_suspend);
+-	s2idle_wake();
++	if (atomic_inc_return_relaxed(&pm_abort_suspend) == 1)
++		s2idle_wake();
+ }
+ EXPORT_SYMBOL_GPL(pm_system_wakeup);
+ 
+From 0be8fb41e30ad7153a780aea502ebf986b3c12f1 Mon Sep 17 00:00:00 2001
+From: Sultan Alsawaf <sultan@kerneltoast.com>
+Date: Tue, 3 May 2022 23:21:44 -0700
+Subject: [PATCH] PM / freezer: Reduce freeze timeout to 1 second for Android
+
+Freezing processes on Android usually takes less than 100 ms, and if it
+takes longer than that to the point where the 20 second freeze timeout is
+reached, it's because the remaining processes to be frozen are deadlocked
+waiting for something from a process which is already frozen. There's no
+point in burning power trying to freeze for that long, so reduce the freeze
+timeout to a very generous 1 second for Android and don't let anything mess
+with it.
+
+Signed-off-by: Sultan Alsawaf <sultan@kerneltoast.com>
+---
+ kernel/power/main.c    | 3 +++
+ kernel/power/process.c | 2 +-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/kernel/power/main.c b/kernel/power/main.c
+index a3543bd2d25af..f691f144fe2bd 100644
+--- a/kernel/power/main.c
++++ b/kernel/power/main.c
+@@ -922,6 +922,9 @@ static ssize_t pm_freeze_timeout_store(struct kobject *kobj,
+ {
+ 	unsigned long val;
+ 
++	/* Don't let anything in Android change the freeze timeout */
++	return n;
++
+ 	if (kstrtoul(buf, 10, &val))
+ 		return -EINVAL;
+ 
+diff --git a/kernel/power/process.c b/kernel/power/process.c
+index a22a91b7e3d92..8eda64d0cc36e 100644
+--- a/kernel/power/process.c
++++ b/kernel/power/process.c
+@@ -25,7 +25,7 @@
+ /*
+  * Timeout for stopping processes
+  */
+-unsigned int __read_mostly freeze_timeout_msecs = 20 * MSEC_PER_SEC;
++unsigned int __read_mostly freeze_timeout_msecs = MSEC_PER_SEC;
+ 
+ static int try_to_freeze_tasks(bool user_only)
+ {
+diff --git a/kernel/sched/features.h b/kernel/sched/features.h
+index 5861e2628..b03194252 100644
+--- a/kernel/sched/features.h
++++ b/kernel/sched/features.h
+@@ -30,7 +30,7 @@ SCHED_FEAT(LAST_BUDDY, true)
+  * Consider buddies to be cache hot, decreases the likelyness of a
+  * cache buddy being migrated away, increases cache locality.
+  */
+-SCHED_FEAT(CACHE_HOT_BUDDY, true)
++SCHED_FEAT(CACHE_HOT_BUDDY, false)
+ 
+ /*
+  * Allow wakeup-time preemption of the current task:
+diff -u a/include/linux/ptrace.h b/include/linux/ptrace.h
+--- a/include/linux/ptrace.h	2025-05-28 18:03:31.626573191 +0000
++++ b/include/linux/ptrace.h	2025-05-28 18:22:37.777878766 +0000
+@@ -53,7 +53,7 @@
+ extern void ptrace_disable(struct task_struct *);
+ extern int ptrace_request(struct task_struct *child, long request,
+ 			  unsigned long addr, unsigned long data);
+-extern void ptrace_notify(int exit_code);
++extern void ptrace_notify(int exit_code, unsigned long message);
+ extern void __ptrace_link(struct task_struct *child,
+ 			  struct task_struct *new_parent,
+ 			  const struct cred *ptracer_cred);
+@@ -148,8 +148,7 @@
+ static inline void ptrace_event(int event, unsigned long message)
+ {
+ 	if (unlikely(ptrace_event_enabled(current, event))) {
+-		current->ptrace_message = message;
+-		ptrace_notify((event << 8) | SIGTRAP);
++		ptrace_notify((event << 8) | SIGTRAP, message);
+ 	} else if (event == PTRACE_EVENT_EXEC) {
+ 		/* legacy EXEC report via SIGTRAP */
+ 		if ((current->ptrace & (PT_PTRACED|PT_SEIZED)) == PT_PTRACED)
+diff -u a/kernel/signal.c b/kernel/signal.c
+--- a/kernel/signal.c	2025-05-28 18:03:08.850551845 +0000
++++ b/kernel/signal.c	2025-05-28 18:15:35.463720730 +0000
+@@ -2231,7 +2231,7 @@
+  * If we actually decide not to stop at all because the tracer
+  * is gone, we keep current->exit_code unless clear_code.
+  */
+-static void ptrace_stop(int exit_code, int why, int clear_code, kernel_siginfo_t *info)
++static void ptrace_stop(int exit_code, int why, int clear_code, unsigned long message, kernel_siginfo_t *info)
+ 	__releases(&current->sighand->siglock)
+ 	__acquires(&current->sighand->siglock)
+ {
+@@ -2276,7 +2276,7 @@
+ 	 * [L]         task_is_traced()		[S] task_clear_jobctl_trapping();
+ 	 */
+ 	smp_wmb();
+-
++	current->ptrace_message = message;
+ 	current->last_siginfo = info;
+ 	current->exit_code = exit_code;
+ 
+@@ -2355,7 +2355,7 @@
+ 	 */
+ 	spin_lock_irq(&current->sighand->siglock);
+ 	current->last_siginfo = NULL;
+-
++	current->ptrace_message = 0;
+ 	/* LISTENING can be set only during STOP traps, clear it */
+ 	current->jobctl &= ~JOBCTL_LISTENING;
+ 
+@@ -2367,7 +2367,7 @@
+ 	recalc_sigpending_tsk(current);
+ }
+ 
+-static void ptrace_do_notify(int signr, int exit_code, int why)
++static void ptrace_do_notify(int signr, int exit_code, int why, unsigned long message)
+ {
+ 	kernel_siginfo_t info;
+ 
+@@ -2378,17 +2378,17 @@
+ 	info.si_uid = from_kuid_munged(current_user_ns(), current_uid());
+ 
+ 	/* Let the debugger run.  */
+-	ptrace_stop(exit_code, why, 1, &info);
++	ptrace_stop(exit_code, why, 1, message, &info);
+ }
+ 
+-void ptrace_notify(int exit_code)
++void ptrace_notify(int exit_code, unsigned long message)
+ {
+ 	BUG_ON((exit_code & (0x7f | ~0xffff)) != SIGTRAP);
+ 	if (unlikely(current->task_works))
+ 		task_work_run();
+ 
+ 	spin_lock_irq(&current->sighand->siglock);
+-	ptrace_do_notify(SIGTRAP, exit_code, CLD_TRAPPED);
++	ptrace_do_notify(SIGTRAP, exit_code, CLD_TRAPPED, message);
+ 	spin_unlock_irq(&current->sighand->siglock);
+ }
+ 
+@@ -2543,10 +2543,10 @@
+ 			signr = SIGTRAP;
+ 		WARN_ON_ONCE(!signr);
+ 		ptrace_do_notify(signr, signr | (PTRACE_EVENT_STOP << 8),
+-				 CLD_STOPPED);
++				 CLD_STOPPED, 0);
+ 	} else {
+ 		WARN_ON_ONCE(!signr);
+-		ptrace_stop(signr, CLD_STOPPED, 0, NULL);
++		ptrace_stop(signr, CLD_STOPPED, 0, 0, NULL);
+ 		current->exit_code = 0;
+ 	}
+ }
+@@ -2600,7 +2600,7 @@
+ 	 * comment in dequeue_signal().
+ 	 */
+ 	current->jobctl |= JOBCTL_STOP_DEQUEUED;
+-	ptrace_stop(signr, CLD_TRAPPED, 0, info);
++	ptrace_stop(signr, CLD_TRAPPED, 0, 0, info);
+ 
+ 	/* We're back.  Did the debugger cancel the sig?  */
+ 	signr = current->exit_code;
+diff -u a/include/linux/tracehook.h b/include/linux/tracehook.h
+--- a/include/linux/tracehook.h	2025-05-28 18:03:39.918809972 +0000
++++ b/include/linux/tracehook.h	2025-05-28 18:28:20.753154339 +0000
+@@ -62,8 +62,7 @@
+ 	if (!(ptrace & PT_PTRACED))
+ 		return 0;
+ 
+-	current->ptrace_message = message;
+-	ptrace_notify(SIGTRAP | ((ptrace & PT_TRACESYSGOOD) ? 0x80 : 0));
++	ptrace_notify(SIGTRAP | ((ptrace & PT_TRACESYSGOOD) ? 0x80 : 0), message);
+ 
+ 	/*
+ 	 * this isn't the same as continuing with a signal, but it will do
+@@ -144,7 +143,7 @@
+ static inline void tracehook_signal_handler(int stepping)
+ {
+ 	if (stepping)
+-		ptrace_notify(SIGTRAP);
++		ptrace_notify(SIGTRAP, 0);
+ }
+ 
+ /**
+diff -u a/kernel/ptrace.c b/kernel/ptrace.c
+--- a/kernel/ptrace.c	2025-05-28 18:03:08.850551845 +0000
++++ b/kernel/ptrace.c	2025-05-28 18:15:35.463720730 +0000
+@@ -183,6 +183,7 @@ static void ptrace_unfreeze_traced(struct task_struct *task)
+ static int ptrace_check_attach(struct task_struct *child, bool ignore_state)
+ {
+ 	int ret = -ESRCH;
++	child->ptrace_message = 0;
+ 
+ 	/*
+ 	 * We take the read lock around doing both checks to close a
+@@ -604,6 +604,10 @@
+ 	 * the comment in ptrace_resume().
+ 	 */
+ 	child->exit_code = data;
++
++	/* Reset ptrace_message to avoid stale PID leaks */
++	child->ptrace_message = 0;
++	
+ 	__ptrace_detach(current, child);
+ 	write_unlock_irq(&tasklist_lock);
+ 
+@@ -902,6 +906,9 @@
+ 	if (need_siglock)
+ 		spin_unlock_irq(&child->sighand->siglock);
+ 
++	/* Clear ptrace_message to avoid leaking stale event data (e.g., zygote PID) */
++	child->ptrace_message = 0;
++	
+ 	return 0;
+ }
+ 
+From 844839c9e1ff3fecf869308fcdc6b4cb32ab9196 Mon Sep 17 00:00:00 2001
+From: FlyFrog <ramgear@gmail.com>
+Date: Sun, 16 May 2021 22:59:57 +0530
+Subject: [PATCH] int_sqrt: Improve 3x faster integer sqrt.
+
+Result on 10,000,000 call.
+Old:
+sqrt(12345689) = 3513
+real	0m0.768s
+user	0m0.760s
+sys	0m0.004s
+
+New:
+sqrt(12345689) = 3513
+real	0m0.222s
+user	0m0.224s
+sys	0m0.000s
+
+Signed-off-by: Vaisakh Murali <mvaisakh@statixos.com>
+Signed-off-by: SparXFusion <s2234nadar@gmail.com>
+Change-Id: Id63e22132df2576389ca1589ea69a7cc90696abd
+---
+ lib/math/int_sqrt.c | 32 ++++++++++++++++++++------------
+ 1 file changed, 20 insertions(+), 12 deletions(-)
+
+diff --git a/lib/math/int_sqrt.c b/lib/math/int_sqrt.c
+index a8170bb9142f3..cead8de06c38b 100644
+--- a/lib/math/int_sqrt.c
++++ b/lib/math/int_sqrt.c
+@@ -17,26 +17,34 @@
+  *
+  * Computes: floor(sqrt(x))
+  */
+-unsigned long int_sqrt(unsigned long x)
++inline unsigned long int_sqrt(unsigned long x)
+ {
+-	unsigned long b, m, y = 0;
++	register unsigned long tmp;
++	register unsigned long place;
++	register unsigned long root = 0;
+ 
+ 	if (x <= 1)
+ 		return x;
+ 
+-	m = 1UL << (__fls(x) & ~1UL);
+-	while (m != 0) {
+-		b = y + m;
+-		y >>= 1;
++	place = 1UL << (BITS_PER_LONG - 2);
+ 
+-		if (x >= b) {
+-			x -= b;
+-			y += m;
++	do{
++		place >>= 2;
++	}while(place > x);
++
++	do {
++		tmp = root + place;
++		root >>= 1;
++
++		if (x >= tmp)
++		{
++			x -= tmp;
++			root += place;
+ 		}
+-		m >>= 2;
+-	}
++		place >>= 2;
++	}while (place != 0);
+ 
+-	return y;
++	return root;
+ }
+ EXPORT_SYMBOL(int_sqrt);
+ 

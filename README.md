@@ -3,6 +3,25 @@
 Custom Linux 5.10 kernel for the Motorola ThinkPhone (`bronco`) on LineageOS
 24.0 (Android 17), with BakaSU, SUSFS v2.4.0 and NoMount.
 
+Features beyond stock (`patches/0003`–`0010`, built in):
+
+- **Networking:** BBRv3 + PLB as the default TCP congestion control (BBRv1
+  stays selectable via `sysctl net.ipv4.tcp_congestion_control`), and
+  `fq_codel` as the default qdisc for BBR pacing.
+- **Storage/CPU:** the ADIOS I/O scheduler (opt-in per device via
+  `/sys/block/<dev>/queue/scheduler`; `mq-deadline` remains the default) and
+  the Reflex cpufreq governor (opt-in; `schedutil` remains the default),
+  plus small upstream F2FS/scheduler/alarmtimer fixes.
+- **Wine:** NTSync driver built in for Winlator/Wine.
+- **Filesystem extras:** CIFS, NFS and SquashFS clients and OverlayFS
+  index/metacopy/redirect-dir built in. (MPTCP is deliberately excluded: it
+  changes `struct tcp_sock` and breaks the vendor module ABI.)
+- **Containers:** DroidSpaces support — PID/IPC/user namespaces, SysV IPC,
+  POSIX mqueue, tmpfs xattr/ACLs, macvlan and IP sets, enabled through
+  `ANDROID_KABI` padding patches so the `android12-5.10` module ABI is
+  unchanged. (`CFS_BANDWIDTH`/`CGROUP_PIDS` stay off deliberately: they would
+  resize core structs and break the ROM's prebuilt vendor modules.)
+
 ## Compatibility
 
 An exact LineageOS version/build match is recommended but not necessary. The
