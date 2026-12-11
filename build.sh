@@ -92,11 +92,10 @@ readonly anykernel3_sha="$(cut -d' ' -f1 "$release_zip.sha")"
 
 {
     printf '# ThinkPhone Shinobu Kernel v%s\n\n' "$PROJECT_VERSION"
-    printf 'Custom kernel for the Motorola ThinkPhone (bronco) on LineageOS %s.\n\n' \
-        "${LINEAGE_BRANCH#lineage-}"
+    printf 'Custom kernel for the Motorola ThinkPhone (bronco) on AOSP-based Android 17.\n\n'
     printf '| | |\n'
     printf '|---|---|\n'
-    printf '| LineageOS build | %s |\n' "$lineageos_build"
+    printf '| Stock build | %s |\n' "$lineageos_build"
     printf '| Kernel | %s |\n' "$kernel_release"
     printf '| Root | BakaSU %s |\n' "$bakasu_describe"
     printf '| SUSFS | %s |\n' "$susfs_version"
@@ -109,7 +108,7 @@ readonly anykernel3_sha="$(cut -d' ' -f1 "$release_zip.sha")"
     printf 'flash its metamodule too. The AnyKernel3 ZIP is for BakaSU'"'"'s kernel flash\n'
     printf 'screen and requires current root; after an OTA, flash it to the inactive slot\n'
     printf 'before rebooting. The installed kernel does not survive an OTA by itself.\n'
-    printf 'The LineageOS build listed above is the validated target; an exact\n'
+    printf 'The stock build listed above is the validated target; an exact\n'
     printf 'version/build match is recommended but not necessary. The installer warns\n'
     printf 'on a mismatch and continues.\n'
     printf '\nThe kernel advertises android12-5.10, matching its module ABI, so KMI-aware\n'
