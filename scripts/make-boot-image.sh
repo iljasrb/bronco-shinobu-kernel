@@ -71,15 +71,21 @@ readonly kernel_release="$(<"$kernel_release_file")"
 # vendored in this repo (experimental), its git suffix derives from this
 # repo's HEAD instead of the LineageOS pin, so only the version prefix is
 # comparable there; the standalone-clone layout keeps the strict check.
+# Vendored also permits the stable sublevel to advance past the stock boot
+# image (ACK -lts merges: 5.10.272 stock vs 5.10.276 built): same
+# major.minor + android KMI generation is the comparable invariant, and
+# the KMI CRC gate in build-kernel.sh is the real ABI guard (vendor
+# modules' vermagic release string is ignored when CRCs are present).
 normalized_release() {
     local release="${1%-dirty}"
     if [[ -e "$root_dir/$KERNEL_DIRECTORY/.git" ]]; then
         printf '%s\n' "$release" | sed -E 's/-android[0-9]+-/-android-/'
     else
         # Vendored: git suffixes are incomparable across repos; compare
-        # only the kernel version, requiring an android KMI label.
+        # only major.minor, requiring an android KMI label.
         if [[ "$release" == *-android* ]]; then
-            printf '%s-android\n' "${release%%-*}"
+            local version="${release%%-*}"
+            printf '%s-android\n' "${version%.*}"
         else
             printf '%s\n' "$release"
         fi
