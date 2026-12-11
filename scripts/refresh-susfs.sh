@@ -41,6 +41,24 @@ for name in ("fs/susfs.c", "include/linux/susfs.h", "include/linux/susfs_def.h")
     patches.append(result.stdout)
 patches.sort(key=lambda section: section.splitlines()[0])
 text = f"# SUSFS_REVISION={revision}\n" + "".join(patches)
+# ACK android12-5.10-lts (5.10.273+) drifted two SUSFS hunk contexts:
+# clone_mnt() gained |MNT_UMOUNT in the mnt_flags mask, and vfs_statx()
+# gained an `if (error) goto out_path;` after vfs_getattr(). Rewrite
+# those context lines (+ hunk counts) so the generated patch applies
+# on the -lts tree; no-ops if upstream re-bases its hooks.
+drifts = [
+    (" \tmnt->mnt.mnt_flags &= ~(MNT_WRITE_HOLD|MNT_MARKED|MNT_INTERNAL);\n",
+     " \tmnt->mnt.mnt_flags &= ~(MNT_WRITE_HOLD|MNT_MARKED|MNT_INTERNAL|MNT_UMOUNT);\n"),
+    ("@@ -190,12 +254,37 @@", "@@ -190,14 +254,39 @@"),
+    (" \terror = vfs_getattr(&path, stat, request_mask, flags);\n"
+     "+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT\n",
+     " \terror = vfs_getattr(&path, stat, request_mask, flags);\n"
+     " \tif (error)\n \t\tgoto out_path;\n"
+     "+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT\n"),
+]
+for old, new in drifts:
+    if old in text:
+        text = text.replace(old, new, 1)
 subprocess.run(["git", "apply", "--numstat"], input=text, text=True,
                stdout=subprocess.DEVNULL, check=True)
 if mode == "--check":
