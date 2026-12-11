@@ -6,24 +6,24 @@ Custom kernel 5.10.276 for Motorola ThinkPhone (bronco) on AOSP-based Android 17
 
 | Feature | What it does |
 |---|---|
-| BakaSU root | Gives root access to apps you allow. |
-| SUSFS | Hides root traces from apps. Blocks unicode path tricks. |
-| NoMount | Hides modules and mounts from apps. |
-| BBRv3 + PLB | Controls TCP traffic. Gives fast, smooth downloads and uploads. On by default. |
-| fq_codel | Keeps delay low when the network is busy. On by default. CAKE is also available. |
-| BORE | Schedules CPU work for fast response. On by default. Write `0` to `/proc/sys/kernel/sched_bore` to turn it off. |
+| [BakaSU root](https://github.com/Baka-SU/BakaSU) | Gives root access to apps you allow. |
+| [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) | Hides root traces from apps. Blocks unicode path tricks. |
+| [NoMount](https://github.com/maxsteeel/nomount) | Hides modules and mounts from apps. |
+| [BBRv3 + PLB](https://github.com/google/bbr) | Controls TCP traffic. Gives fast, smooth downloads and uploads. On by default. |
+| [fq_codel](https://www.bufferbloat.net/projects/codel/) | Keeps delay low when the network is busy. On by default. CAKE is also available. |
+| [BORE](https://github.com/firelzrd/bore-scheduler) | Schedules CPU work for fast response. On by default. Write `0` to `/proc/sys/kernel/sched_bore` to turn it off. |
 | Reflex | Sets CPU speed from real demand. Saves power at idle. Off by default. |
-| ADIOS | Schedules disk work. Keeps apps fast while data is written in the background. Off by default. |
+| [ADIOS](https://github.com/firelzrd/adios) | Schedules disk work. Keeps apps fast while data is written in the background. Off by default. |
 | CVE fixes | Patches known security holes in binder, pipe, exec, and drivers. |
-| NTSync | Gives Windows games fast lock calls (Wine/Winlator). |
-| DroidSpaces | Runs Linux containers. Gives PID, IPC, and user namespaces, shared memory, macvlan, and IP sets. |
-| TTL/HL | Lets you change IP time-to-live values. |
-| IP sets | Matches large IP lists for firewall and VPN apps. |
-| CIFS and NFS | Connects to network file shares. |
-| SquashFS and OverlayFS | Mounts compressed images and overlay file systems. |
+| [NTSync](https://docs.kernel.org/userspace-api/ntsync.html) | Gives Windows games fast lock calls (Wine/Winlator). |
+| [DroidSpaces](https://github.com/ravindu644/Droidspaces-OSS) | Runs Linux containers. Gives PID, IPC, and user namespaces, shared memory, macvlan, and IP sets. |
+| [TTL/HL](https://netfilter.org/) | Lets you change IP time-to-live values. |
+| [IP sets](https://ipset.netfilter.org/) | Matches large IP lists for firewall and VPN apps. |
+| [CIFS](https://wiki.samba.org/index.php/LinuxCIFS) and [NFS](https://docs.kernel.org/filesystems/nfs/index.html) | Connects to network file shares. |
+| [SquashFS](https://docs.kernel.org/filesystems/squashfs.html) and [OverlayFS](https://docs.kernel.org/filesystems/overlayfs.html) | Mounts compressed images and overlay file systems. |
 | Tuning fixes | Improves F2FS storage, wake-up time, and background work. |
 | Stock config | `/proc/config.gz` shows the stock config, not this build. |
-| KMI gate | Check at build time. Vendor modules keep working after flashing. |
+| [KMI gate](https://source.android.com/docs/core/architecture/kernel/gki-release-builds) | Check at build time. Vendor modules keep working after flashing. |
 
 ## Install
 
