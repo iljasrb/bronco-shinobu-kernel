@@ -288,7 +288,9 @@ static void bbr3_skb_marked_lost(struct sock *sk, const struct sk_buff *skb);
 static inline struct bbr3 *bbr3_get_priv(const struct sock *sk)
 {
 	/* Read the address value out of slot 0 of the 104-byte array space */
-	return *(struct bbr3 **)inet_csk_ca(sk);
+	struct bbr3 *bbr = *(struct bbr3 **)inet_csk_ca(sk);
+
+	return (bbr && bbr->owner == sk) ? bbr : NULL;
 }
 
 /* This connection can use ECN if both endpoints have signaled ECN support in
@@ -2031,6 +2033,7 @@ static void bbr3_init(struct sock *sk)
 
 	memset(bbr, 0, sizeof(struct bbr3));
 
+	bbr->owner = sk;
 	*bbr3_ptr = bbr;
 
 	bbr->skb_marked_lost = bbr3_skb_marked_lost;
@@ -2115,11 +2118,11 @@ static void bbr3_init(struct sock *sk)
 __used noinline static void bbr3_release(struct sock *sk)
 {
 	struct bbr3 **bbr3_ptr = (struct bbr3 **)inet_csk_ca(sk);
+	struct bbr3 *bbr = *bbr3_ptr;
 
-	if (*bbr3_ptr) {
-		kfree(*bbr3_ptr);
-		*bbr3_ptr = NULL;
-	}
+	*bbr3_ptr = NULL;
+	if (bbr && bbr->owner == sk)
+		kfree(bbr);
 }
 
 /* BBR marks the current round trip as a loss round. */

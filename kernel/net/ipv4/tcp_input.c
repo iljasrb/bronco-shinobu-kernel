@@ -1093,6 +1093,8 @@ static void tcp_notify_skb_loss_event(struct tcp_sock *tp, const struct sk_buff 
 	if(ca_ops && strncmp(ca_ops->name, "bbr3", 4) == 0)
 	{
 		bbr3 = *(struct bbr3 **)inet_csk_ca(sk);
+		if (bbr3 && bbr3->owner != sk)
+			bbr3 = NULL;
 		if (bbr3 && bbr3->skb_marked_lost)
 			bbr3->skb_marked_lost(sk, skb);
 	}

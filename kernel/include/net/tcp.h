@@ -2344,6 +2344,8 @@ struct bbr3 {
 
 	/* react to a specific lost skb (optional) */
 	void (*skb_marked_lost)(struct sock *sk, const struct sk_buff *skb);
+
+	const struct sock *owner;
 };
 
 /* At how many usecs into the future should the RTO fire? */
