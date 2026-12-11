@@ -4,24 +4,26 @@ Custom kernel 5.10.276 for Motorola ThinkPhone (bronco) on AOSP-based Android 17
 
 ## Features
 
-- **BakaSU root**: gives root access to apps you allow.
-- **SUSFS**: hides root traces from apps. Blocks unicode path tricks.
-- **NoMount**: hides modules and mounts from apps.
-- **BBRv3 + PLB**: controls TCP traffic. Gives fast, smooth downloads and uploads. On by default.
-- **fq_codel**: keeps delay low when the network is busy. On by default. CAKE is also available.
-- **BORE**: schedules CPU work for fast response. On by default. Write `0` to `/proc/sys/kernel/sched_bore` to turn it off.
-- **Reflex**: sets CPU speed from real demand. Saves power at idle. Off by default.
-- **ADIOS**: schedules disk work. Keeps apps fast while data is written in the background. Off by default.
-- **CVE fixes**: patches known security holes in binder, pipe, exec, and drivers.
-- **NTSync**: gives Windows games fast lock calls (Wine/Winlator).
-- **DroidSpaces**: runs Linux containers. Gives PID, IPC, and user namespaces, shared memory, macvlan, and IP sets.
-- **TTL/HL**: lets you change IP time-to-live values.
-- **IP sets**: matches large IP lists for firewall and VPN apps.
-- **CIFS and NFS**: connects to network file shares.
-- **SquashFS and OverlayFS**: mounts compressed images and overlay file systems.
-- **Tuning fixes**: improves F2FS storage, wake-up time, and background work.
-- **Stock config**: `/proc/config.gz` shows the stock config, not this build.
-- **KMI gate**: check at build time. Vendor modules keep working after flashing.
+| Feature | What it does |
+|---|---|
+| BakaSU root | Gives root access to apps you allow. |
+| SUSFS | Hides root traces from apps. Blocks unicode path tricks. |
+| NoMount | Hides modules and mounts from apps. |
+| BBRv3 + PLB | Controls TCP traffic. Gives fast, smooth downloads and uploads. On by default. |
+| fq_codel | Keeps delay low when the network is busy. On by default. CAKE is also available. |
+| BORE | Schedules CPU work for fast response. On by default. Write `0` to `/proc/sys/kernel/sched_bore` to turn it off. |
+| Reflex | Sets CPU speed from real demand. Saves power at idle. Off by default. |
+| ADIOS | Schedules disk work. Keeps apps fast while data is written in the background. Off by default. |
+| CVE fixes | Patches known security holes in binder, pipe, exec, and drivers. |
+| NTSync | Gives Windows games fast lock calls (Wine/Winlator). |
+| DroidSpaces | Runs Linux containers. Gives PID, IPC, and user namespaces, shared memory, macvlan, and IP sets. |
+| TTL/HL | Lets you change IP time-to-live values. |
+| IP sets | Matches large IP lists for firewall and VPN apps. |
+| CIFS and NFS | Connects to network file shares. |
+| SquashFS and OverlayFS | Mounts compressed images and overlay file systems. |
+| Tuning fixes | Improves F2FS storage, wake-up time, and background work. |
+| Stock config | `/proc/config.gz` shows the stock config, not this build. |
+| KMI gate | Check at build time. Vendor modules keep working after flashing. |
 
 ## Install
 
