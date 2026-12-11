@@ -254,8 +254,10 @@ for option in UBSAN UBSAN_TRAP; do
     }
 done
 
-# configs.o embeds .config; only force it when the config actually changed.
-"$config_changed" && rm -f "$out_dir/kernel/configs.o"
+# configs.o embeds the IKCONFIG blob, which kernel/Makefile sources from the
+# committed stock snapshot (arch/arm64/configs/stock_defconfig), not from
+# .config; always force it so a stale blob can never survive a config change.
+rm -f "$out_dir/kernel/configs.o"
 
 # SKIP_MODULES=1 skips the modules target for iteration builds: only the
 # Image is packaged (boot/AnyKernel3), so the 300+ modules are pure overhead
