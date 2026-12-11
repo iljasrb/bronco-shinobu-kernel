@@ -56,8 +56,7 @@ sha256sum shinobu-kernel-*.img
 sha256sum shinobu-kernel-*-anykernel3.zip
 ```
 
-Compare the first 16 characters of each hash with the hashes at the
-end of the release note.
+Compare each hash with the hashes at the end of the release note.
 
 ## Install with AnyKernel3
 

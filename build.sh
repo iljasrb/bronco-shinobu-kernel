@@ -79,8 +79,8 @@ readonly kernel_release="$(<"$out_dir/include/config/kernel.release")"
 
 cp "$output_boot_img" "$release_img"
 
-readonly img_sha16="$(sha256sum "$release_img" | cut -c1-16)"
-readonly zip_sha16="$(sha256sum "$release_zip" | cut -c1-16)"
+readonly img_sha256="$(sha256sum "$release_img" | cut -d" " -f1)"
+readonly zip_sha256="$(sha256sum "$release_zip" | cut -d" " -f1)"
 
 {
     printf 'Kernel %s for Motorola ThinkPhone (bronco) on AOSP-based Android 17.\n\n' "${kernel_release%%-*}"
@@ -102,10 +102,10 @@ readonly zip_sha16="$(sha256sum "$release_zip" | cut -c1-16)"
     printf -- '- `/proc/config.gz` shows the stock config.\n'
     printf -- '- Vendor modules keep working. No symbol CRC changes.\n'
     printf '\n## Hashes\n\n'
-    printf 'SHA-256, first 16 characters:\n\n'
-    printf -- '- `%s`: `%s`\n' "$(basename -- "$release_img")" "$img_sha16"
-    printf -- '- `%s`: `%s`\n' "$(basename -- "$release_zip")" "$zip_sha16"
+    printf 'SHA-256:\n\n'
+    printf -- '- `%s`: `%s`\n' "$(basename -- "$release_img")" "$img_sha256"
+    printf -- '- `%s`: `%s`\n' "$(basename -- "$release_zip")" "$zip_sha256"
 } > "$out_dir/release-notes.md"
 
-printf 'Created %s (%s) and %s; short hashes in %s\n' \
+printf 'Created %s (%s) and %s; full hashes in %s\n' \
     "$release_img" "$output_boot_img" "$release_zip" "$out_dir/release-notes.md"
