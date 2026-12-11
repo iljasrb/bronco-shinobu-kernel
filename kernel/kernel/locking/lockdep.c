@@ -54,7 +54,6 @@
 #include <linux/nmi.h>
 #include <linux/rcupdate.h>
 #include <linux/kprobes.h>
-#include <linux/lockdep.h>
 
 #include <asm/sections.h>
 
@@ -5311,13 +5310,13 @@ int __lock_is_held(const struct lockdep_map *lock, int read)
 
 		if (match_held_lock(hlock, lock)) {
 			if (read == -1 || !!hlock->read == read)
-				return LOCK_STATE_HELD;
+				return 1;
 
-			return LOCK_STATE_NOT_HELD;
+			return 0;
 		}
 	}
 
-	return LOCK_STATE_NOT_HELD;
+	return 0;
 }
 
 static struct pin_cookie __lock_pin_lock(struct lockdep_map *lock)
@@ -5596,14 +5595,10 @@ EXPORT_SYMBOL_GPL(lock_release);
 noinstr int lock_is_held_type(const struct lockdep_map *lock, int read)
 {
 	unsigned long flags;
-	int ret = LOCK_STATE_NOT_HELD;
+	int ret = 0;
 
-	/*
-	 * Avoid false negative lockdep_assert_held() and
-	 * lockdep_assert_not_held().
-	 */
 	if (unlikely(!lockdep_enabled()))
-		return LOCK_STATE_UNKNOWN;
+		return 1; /* avoid false negative lockdep_assert_held() */
 
 	raw_local_irq_save(flags);
 	check_flags(flags);

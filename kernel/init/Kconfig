@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: GPL-2.0-only
-config DEFCONFIG_LIST
-	string
-	depends on !UML
-	option defconfig_list
-	default "/lib/modules/$(shell,uname -r)/.config"
-	default "/etc/kernel-config"
-	default "/boot/config-$(shell,uname -r)"
-	default "arch/$(SRCARCH)/configs/$(KBUILD_DEFCONFIG)"
-
 config CC_VERSION_TEXT
 	string
 	default "$(CC_VERSION_TEXT)"
@@ -754,8 +745,8 @@ config LOG_CPU_MAX_BUF_SHIFT
 	int "CPU kernel log buffer size contribution (13 => 8 KB, 17 => 128KB)"
 	depends on SMP
 	range 0 21
-	default 12 if !BASE_SMALL
-	default 0 if BASE_SMALL
+	default 0 if BASE_SMALL != 0
+	default 12
 	depends on PRINTK
 	help
 	  This option allows to increase the default ring buffer size
@@ -1249,23 +1240,6 @@ config CHECKPOINT_RESTORE
 	  entries.
 
 	  If unsure, say N here.
-
-config SCHED_BORE
-	bool "Burst-Oriented Response Enhancer"
-	default y
-	help
-	  In Desktop and Mobile computing, one might prefer interactive
-	  tasks to keep responsive no matter what they run in the background.
-
-	  Enabling this kernel feature modifies the scheduler to discriminate
-	  tasks by their burst time (runtime since it last went sleeping or
-	  yielding state) and prioritize those that run less bursty.
-	  Such tasks usually include window compositor, widgets backend,
-	  terminal emulator, video playback, games and so on.
-	  With a little impact to scheduling fairness, it may improve
-	  responsiveness especially under heavy background workload.
-
-	  If unsure, say Y here.
 
 config SCHED_AUTOGROUP
 	bool "Automatic process group scheduling"

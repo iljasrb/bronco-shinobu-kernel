@@ -2255,13 +2255,9 @@ static int binder_translate_binder(struct flat_binder_object *fp,
 {
 	struct binder_node *node;
 	struct binder_proc *proc = thread->proc;
-	struct binder_proc *target_proc;
+	struct binder_proc *target_proc = t->to_proc;
 	struct binder_ref_data rdata;
 	int ret = 0;
-
-	spin_lock(&t->lock);
-	target_proc = t->to_proc;
-	spin_unlock(&t->lock);
 
 	node = binder_get_node(proc, fp->binder);
 	if (!node) {
