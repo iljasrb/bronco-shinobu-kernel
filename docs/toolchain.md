@@ -176,6 +176,20 @@ Following a new LineageOS pin means re-importing the snapshot and
 cherry-picking the patch-commit series on top, then updating
 `KERNEL_REVISION`.
 
+The base can also advance within the same KMI generation by merging
+ACK `android12-5.10-lts` into the LineageOS pin (done for 5.10.276:
+merge `d5c0b800` into `184ff4a8`, resolve the handful of conflicts
+vendor-favoring for QCOM hardware, re-import as a squash, replay the
+series). This is safe for boot-only flashing because the vendor ABI
+does not move: the `-lts` tip's `abi_gki_aarch64.xml` is CRC-identical
+to the pin's, and `same_magic()` in `kernel/module.c` ignores the
+vermagic release string for modversions modules. `KERNEL_REVISION`
+still names the LineageOS pin; `make-boot-image.sh`'s vendored release
+check compares major.minor only, and the KMI gate in
+`build-kernel.sh` is the real ABI guard. When the base moves this way,
+refresh `arch/arm64/configs/stock_defconfig`'s banner line to the new
+sublevel.
+
 ### The upstream tree is a separate branch
 
 The mainline (upstream Linux 7.x) product keeps its own tree, pins and build
