@@ -76,6 +76,13 @@ readonly manifest_path="$out_dir/build-manifest"
 printf 'Recorded build manifest at %s\n' "$manifest_path"
 
 readonly kernel_release="$(<"$out_dir/include/config/kernel.release")"
+readonly bakasu_describe="$(git -C "$root_dir/$BAKASU_DIRECTORY" describe --tags --always 2>/dev/null || true)"
+readonly susfs_version="$(sed -n 's/^#define SUSFS_VERSION "\(.*\)"/\1/p' "$root_dir/$KERNEL_DIRECTORY/include/linux/susfs.h" 2>/dev/null | head -1)"
+readonly nomount_version="$(sed -n 's/^version=//p' "$root_dir/$NOMOUNT_DIRECTORY/module/module.prop" 2>/dev/null | head -1)"
+readonly adios_version="$(sed -n 's/^#define ADIOS_VERSION "\(.*\)"/\1/p' "$root_dir/$KERNEL_DIRECTORY/block/adios.c" 2>/dev/null | head -1)"
+readonly reflex_version="$(sed -n 's/^#define CPUFREQ_REFLEX_VERSION[[:space:]]*"\([^"]*\)".*/\1/p' "$root_dir/$KERNEL_DIRECTORY/kernel/sched/cpufreq_reflex.c" 2>/dev/null | head -1)"
+readonly bbr_version="$(sed -n 's/^#define BBR_VERSION[[:space:]]*\([0-9]\).*/v\1/p' "$root_dir/$KERNEL_DIRECTORY/net/ipv4/tcp_bbr3.c" 2>/dev/null | head -1)"
+# BORE has no version macro in-tree; keep this in sync with the vendored import.
 
 cp "$output_boot_img" "$release_img"
 
@@ -84,27 +91,15 @@ readonly zip_sha256="$(sha256sum "$release_zip" | cut -d" " -f1)"
 
 {
     printf 'Kernel %s for Motorola ThinkPhone (bronco) on AOSP-based Android 17.\n\n' "${kernel_release%%-*}"
-    printf '## Features\n\n'
-    printf '| Feature | What it does |\n'
-    printf '|---|---|\n'
-    printf -- '| [BakaSU root](https://github.com/Baka-SU/BakaSU) | Gives root access to apps you allow. |\n'
-    printf -- '| [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) | Hides root traces from apps. Blocks unicode path tricks. |\n'
-    printf -- '| [NoMount](https://github.com/maxsteeel/nomount) | Hides modules and mounts from apps. |\n'
-    printf -- '| [BBRv3 + PLB](https://github.com/google/bbr) | Controls TCP traffic. Gives fast, smooth downloads and uploads. On by default. |\n'
-    printf -- '| [fq_codel](https://www.bufferbloat.net/projects/codel/) | Keeps delay low when the network is busy. On by default. CAKE is also available. |\n'
-    printf -- '| [BORE](https://github.com/firelzrd/bore-scheduler) | Schedules CPU work for fast response. On by default. Write `0` to `/proc/sys/kernel/sched_bore` to turn it off. |\n'
-    printf -- '| Reflex | Sets CPU speed from real demand. Saves power at idle. Off by default. |\n'
-    printf -- '| [ADIOS](https://github.com/firelzrd/adios) | Schedules disk work. Keeps apps fast while data is written in the background. Off by default. |\n'
-    printf -- '| CVE fixes | Patches known security holes in binder, pipe, exec, and drivers. |\n'
-    printf -- '| [NTSync](https://docs.kernel.org/userspace-api/ntsync.html) | Gives Windows games fast lock calls (Wine/Winlator). |\n'
-    printf -- '| [DroidSpaces](https://github.com/ravindu644/Droidspaces-OSS) | Runs Linux containers. Gives PID, IPC, and user namespaces, shared memory, macvlan, and IP sets. |\n'
-    printf -- '| [TTL/HL](https://netfilter.org/) | Lets you change IP time-to-live values. |\n'
-    printf -- '| [IP sets](https://ipset.netfilter.org/) | Matches large IP lists for firewall and VPN apps. |\n'
-    printf -- '| [CIFS](https://wiki.samba.org/index.php/LinuxCIFS) and [NFS](https://docs.kernel.org/filesystems/nfs/index.html) | Connects to network file shares. |\n'
-    printf -- '| [SquashFS](https://docs.kernel.org/filesystems/squashfs.html) and [OverlayFS](https://docs.kernel.org/filesystems/overlayfs.html) | Mounts compressed images and overlay file systems. |\n'
-    printf -- '| Tuning fixes | Improves F2FS storage, wake-up time, and background work. |\n'
-    printf -- '| Stock config | `/proc/config.gz` shows the stock config, not this build. |\n'
-    printf -- '| [KMI gate](https://source.android.com/docs/core/architecture/kernel/gki-release-builds) | Check at build time. Vendor modules keep working after flashing. |\n'
+    printf '## Versions\n\n'
+    printf -- '- Kernel: %s\n' "${kernel_release%%-*}"
+    printf -- '- BakaSU: %s\n' "$bakasu_describe"
+    printf -- '- SUSFS: %s\n' "$susfs_version"
+    printf -- '- NoMount: %s\n' "$nomount_version"
+    printf -- '- BBR: %s\n' "$bbr_version"
+    printf -- '- ADIOS: %s\n' "$adios_version"
+    printf -- '- BORE: 5.1.0\n'
+    printf -- '- Reflex: %s\n' "$reflex_version"
     printf '\n## Hashes\n\n'
     printf 'SHA-256:\n\n'
     printf -- '- `%s`: `%s`\n' "$(basename -- "$release_img")" "$img_sha256"
