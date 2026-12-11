@@ -175,15 +175,8 @@ cp "$TEST_UPSTREAM/${url##*/kernel_patches/}" "$output"
     assert "out/shinobu-kernel-*-anykernel3.zip\n" in workflow
     assert "body_path: out/release-notes.md\n" in workflow
     assert "INFO.md" not in workflow and ".img.sha" not in workflow
-    update_workflow = (repo / ".github/workflows/update.yml").read_text()
-    assert "name: update source pins" in update_workflow
-    assert "./sync-sources.sh --pull-latest all --pins-only" in update_workflow
-    assert "./scripts/refresh-susfs.sh" in update_workflow
-    assert "patches/0001-susfs.patch" in update_workflow
-    assert "automation/source-update" in update_workflow
-    assert "lineage-update" not in update_workflow
-    assert "out/shinobu-kernel-*-anykernel3.zip\n" in update_workflow
-    assert "out/release-notes.md\n" in update_workflow
+    # Pin updates are manual (sync-sources.sh --pull-latest); no automation.
+    assert not (repo / ".github/workflows/update.yml").exists()
     step = workflow.split("      - name: Load project version\n", 1)[1].split("\n      - name:", 1)[0]
     step = textwrap.dedent(step.split("run: |\n", 1)[1])
     run("git", "init", "-q", str(root))

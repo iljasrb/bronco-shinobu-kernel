@@ -136,8 +136,8 @@ Today `sources.env` pins `LineageOS/android_kernel_motorola_sm8475` at a full
 40-character revision and `sync-sources.sh` fetches that exact commit with
 `--depth 1` (plus `--filter=blob:none` for the clang checkout). The pinned
 revision is not a moving branch: the tree a build uses is reproducible and
-recorded in `out/build-manifest`, and `update.yml` opens a pull request with a
-candidate build before any pin changes.
+recorded in `out/build-manifest`. Pin updates are manual:
+`./sync-sources.sh --pull-latest all --pins-only`, review, build, commit.
 
 ### Why not vendor the tree into this repository
 
