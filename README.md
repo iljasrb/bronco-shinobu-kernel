@@ -1,55 +1,34 @@
 # ThinkPhone Shinobu Kernel
 
-This kernel is a custom Linux 5.10 kernel.
-Use it only on the Motorola ThinkPhone (`bronco`).
+Custom kernel 5.10.276 for Motorola ThinkPhone (bronco) on AOSP-based Android 17.
 
 ## Features
 
-| Feature | Function | State |
-|---|---|---|
-| BakaSU root | Gives root access to permitted apps. | Built in |
-| SUSFS v2.4.0 | Hides root traces from apps. | Built in |
-| NoMount | Lets you hide mounts from apps. | Built in |
-| BBRv3 + PLB | Controls TCP congestion. BBRv1 stays available. | Default on |
-| `fq_codel` qdisc | Paces BBR traffic. | Default on |
-| BORE scheduler | Schedules tasks for low latency. Write `0` to `/proc/sys/kernel/sched_bore` to stop BORE. | Default on |
-| Reflex governor | Sets CPU frequency from measured demand. | Opt-in |
-| ADIOS scheduler | Schedules I/O for low latency under load. | Opt-in |
-| CVE backports | Fixes use-after-free defects in binder, pipe, exec, and HID. | Built in |
-| Unicode fix | Stops unicode spelling tricks against SUSFS path hiding. | Built in |
-| TTL/HL target | Lets you change IP TTL and hop limit values. | Built in |
-| NTSync | Gives Wine and Winlator fast NT sync primitives. | Built in |
-| DroidSpaces support | Lets you run Linux containers. You get PID, IPC, and user namespaces, SysV IPC, POSIX mqueue, macvlan, and IP sets. | Built in |
-| CIFS client | Lets you access SMB shares. | Built in |
-| NFS client | Lets you access NFS shares. | Built in |
-| SquashFS | Lets you mount SquashFS images. | Built in |
-| OverlayFS options | Turns on index, metacopy, and redirect-dir features. | Built in |
-| Tuning fixes | Improves F2FS, wakeup timing, the idle-CPU scan, and page zeroing. | Built in |
-| KMI gate | The build stops if symbol CRCs change. Vendor modules keep working. | Build only |
+- **BakaSU root**: gives root access to apps you allow.
+- **SUSFS**: hides root traces from apps. Blocks unicode path tricks.
+- **NoMount**: hides modules and mounts from apps.
+- **BBRv3 + PLB**: controls TCP traffic. Gives fast, smooth downloads and uploads. On by default.
+- **fq_codel**: keeps delay low when the network is busy. On by default. CAKE is also available.
+- **BORE**: schedules CPU work for fast response. On by default. Write `0` to `/proc/sys/kernel/sched_bore` to turn it off.
+- **Reflex**: sets CPU speed from real demand. Saves power at idle. Off by default.
+- **ADIOS**: schedules disk work. Keeps apps fast while data is written in the background. Off by default.
+- **CVE fixes**: patches known security holes in binder, pipe, exec, and drivers.
+- **NTSync**: gives Windows games fast lock calls (Wine/Winlator).
+- **DroidSpaces**: runs Linux containers. Gives PID, IPC, and user namespaces, shared memory, macvlan, and IP sets.
+- **TTL/HL**: lets you change IP time-to-live values.
+- **IP sets**: matches large IP lists for firewall and VPN apps.
+- **CIFS and NFS**: connects to network file shares.
+- **SquashFS and OverlayFS**: mounts compressed images and overlay file systems.
+- **Tuning fixes**: improves F2FS storage, wake-up time, and background work.
+- **Stock config**: `/proc/config.gz` shows the stock config, not this build.
+- **KMI gate**: check at build time. Vendor modules keep working after flashing.
 
-## Exclusions
-
-The kernel does not include MPTCP.
-MPTCP changes `struct tcp_sock`.
-The change breaks vendor modules.
-
-The kernel does not include `CFS_BANDWIDTH` or `CGROUP_PIDS`.
-These options resize core structures.
-The size change breaks vendor modules.
-
-## Compatibility
-
-Use the exact LineageOS build if possible.
-An exact match is not mandatory.
-The installer shows a warning for a mismatch.
-The installer continues after the warning.
-
-## Download
+## Install
 
 Download the `.img` file and the `-anykernel3.zip` file
 from [Releases](https://github.com/iljasrb/bronco-shinobu-kernel/releases).
 
-Verify the files before you flash them:
+Verify the files first:
 
 ```sh
 sha256sum shinobu-kernel-*.img
@@ -58,39 +37,16 @@ sha256sum shinobu-kernel-*-anykernel3.zip
 
 Compare each hash with the hashes at the end of the release note.
 
-## Install with AnyKernel3
+### Install with AnyKernel3
 
-Do this procedure:
+1. Open the BakaSU kernel flash screen. Or open recovery and select install. Or type `adb sideload shinobu-kernel-*-anykernel3.zip`.
+2. The ZIP replaces only the kernel. It keeps the ramdisk, cmdline, and DTB.
 
-1. Open the BakaSU kernel flash screen.
-2. Or, open recovery and select install or apply update.
-3. Or, type `adb sideload shinobu-kernel-*-anykernel3.zip`.
+After an OTA update, flash the kernel again: open BakaSU, select the inactive slot, reboot. An OTA removes this kernel.
 
-The ZIP replaces only the kernel.
-The ZIP keeps the ramdisk, the cmdline, and the DTB.
+### Install with fastboot
 
-After an OTA update, do this procedure:
-
-1. Open BakaSU.
-2. Select the inactive slot.
-3. Reboot the device.
-
-An OTA update removes this kernel.
-You must flash the kernel again after each OTA update.
-
-Do not use the BakaSU LKM workflow "Install to inactive slot (After OTA)".
-This kernel already contains BakaSU.
-
-The kernel reports `android12-5.10`.
-The report matches the module ABI of this kernel.
-Managers that know the KMI select the correct module.
-The ZIP needs no LKM or KMI selection.
-
-## Install with fastboot
-
-You must have an unlocked bootloader.
-
-Do this procedure:
+You need an unlocked bootloader.
 
 ```sh
 adb reboot bootloader
@@ -98,9 +54,17 @@ fastboot flash boot shinobu-kernel-<version>.img
 fastboot reboot
 ```
 
-## Rollback
+### Root and NoMount
 
-Do this procedure:
+Install the [BakaSU manager](https://bakasu.org/guide/install).
+Install the NoMount [metamodule](https://github.com/maxsteeel/nomount/releases).
+Use only one mounting metamodule.
+
+Check root access: `adb shell 'su -c id'`. The output must contain `uid=0(root)` and `u:r:ksu:s0`.
+
+### Rollback
+
+Flash a stock boot image that matches your build:
 
 ```sh
 fastboot getvar current-slot
@@ -108,19 +72,15 @@ fastboot flash boot_<slot> <stock-boot.img>
 fastboot reboot
 ```
 
-Use a stock boot image.
-The stock boot image must match your LineageOS build.
-
-## Root and NoMount
-
-Install the [BakaSU manager](https://bakasu.org/guide/install).
-Install the NoMount [metamodule](https://github.com/maxsteeel/nomount/releases).
-Use only one mounting metamodule.
-
-Check root access:
+## Build
 
 ```sh
-adb shell 'su -c id'
+git clone --recurse-submodules https://github.com/iljasrb/bronco-shinobu-kernel.git
+cd bronco-shinobu-kernel
+./sync-sources.sh --reset
+./build.sh
 ```
 
-The output must contain `uid=0(root)` and `u:r:ksu:s0`.
+On hosts with OpenSSL 4, run `HOSTCFLAGS=-DOPENSSL_IS_BORINGSSL ./build.sh` instead.
+
+Output files go to `out/`: `shinobu-kernel-<version>.img` and `shinobu-kernel-<version>-anykernel3.zip`.
