@@ -145,7 +145,11 @@ $(obj)/config_data.gz: $(obj)/config_data FORCE
 
 filechk_cat = cat $<
 
-$(obj)/config_data: $(KCONFIG_CONFIG) FORCE
+# Serve the stock LineageOS bronco config from /proc/config.gz (snapshot in
+# arch/arm64/configs/stock_defconfig, toolchain/localversion keys aligned to
+# this build) instead of the real .config; the real config still drives the
+# compile. Refresh the snapshot when KERNEL_REVISION moves.
+$(obj)/config_data: $(srctree)/arch/arm64/configs/stock_defconfig FORCE
 	$(call filechk,cat)
 
 $(obj)/kheaders.o: $(obj)/kheaders_data.tar.xz
