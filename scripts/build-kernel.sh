@@ -93,7 +93,10 @@ EOF
 # CFS_BANDWIDTH or CGROUP_PIDS here: they resize core structs and break every
 # prebuilt vendor module. DEFAULT_FQ_CODEL gives BBR fq-family pacing instead
 # of pfifo_fast with per-socket timers. CIFS/NFS/SquashFS and the OverlayFS
-# index/metacopy/redirect options are self-contained and additive. MPTCP is
+# index/metacopy/redirect options are self-contained and additive. The full
+# ipset type set (MAX 65534, XT_SET), CAKE qdisc (non-default; fq_codel stays
+# default), IPv4 TTL + IPv6 HL targets and the DroidSpaces REJECT/LOG/RECENT
+# matches are likewise additive config-only completions. MPTCP is
 # deliberately not enabled: it adds fields to struct tcp_sock, which changes
 # thousands of symbol CRCs and breaks the prebuilt vendor modules (verified
 # by CRC comparison; do not re-add without an ABI-safe rework).
@@ -136,13 +139,37 @@ config_flags=(
     --enable TMPFS_POSIX_ACL \
     --enable MACVLAN \
     --enable IP_SET \
+    --set-val IP_SET_MAX 65534 \
+    --enable IP_SET_BITMAP_IP \
+    --enable IP_SET_BITMAP_IPMAC \
+    --enable IP_SET_BITMAP_PORT \
     --enable IP_SET_HASH_IP \
+    --enable IP_SET_HASH_IPMARK \
+    --enable IP_SET_HASH_IPPORT \
+    --enable IP_SET_HASH_IPPORTIP \
+    --enable IP_SET_HASH_IPPORTNET \
+    --enable IP_SET_HASH_IPMAC \
+    --enable IP_SET_HASH_MAC \
+    --enable IP_SET_HASH_NETPORTNET \
     --enable IP_SET_HASH_NET \
+    --enable IP_SET_HASH_NETNET \
+    --enable IP_SET_HASH_NETPORT \
+    --enable IP_SET_HASH_NETIFACE \
+    --enable IP_SET_LIST_SET \
+    --enable NETFILTER_XT_SET \
     --enable NETFILTER_XT_MATCH_ADDRTYPE \
     --enable IP6_NF_NAT \
     --enable IP6_NF_TARGET_MASQUERADE \
+    --enable NET_SCH_FQ \
+    --enable NET_SCH_CAKE \
     --enable NET_SCH_DEFAULT \
     --enable DEFAULT_FQ_CODEL \
+    --enable IP_NF_TARGET_TTL \
+    --enable IP6_NF_TARGET_HL \
+    --enable IP6_NF_MATCH_HL \
+    --enable NETFILTER_XT_TARGET_REJECT \
+    --enable NETFILTER_XT_TARGET_LOG \
+    --enable NETFILTER_XT_MATCH_RECENT \
     --enable CIFS \
     --enable NFS_FS \
     --enable SQUASHFS \
@@ -209,12 +236,17 @@ for option in KSU KSU_SUSFS KEYS NOMOUNT WQ_POWER_EFFICIENT_DEFAULT \
     TCP_CONG_BBR3 DEFAULT_BBR3 MQ_IOSCHED_ADIOS NTSYNC CPU_FREQ_GOV_REFLEX \
     SYSVIPC POSIX_MQUEUE PID_NS IPC_NS USER_NS \
     CIFS NFS_FS SQUASHFS OVERLAY_FS_INDEX OVERLAY_FS_METACOPY \
-    OVERLAY_FS_REDIRECT_DIR SCHED_BORE NETFILTER_XT_TARGET_HL; do
+    OVERLAY_FS_REDIRECT_DIR SCHED_BORE NETFILTER_XT_TARGET_HL \
+    NET_SCH_CAKE IP_NF_TARGET_TTL IP6_NF_TARGET_HL NETFILTER_XT_SET; do
     grep -qx "CONFIG_${option}=y" "$out_dir/.config" || {
         printf 'required CONFIG_%s=y missing after olddefconfig\n' "$option" >&2
         exit 1
     }
 done
+grep -qx "CONFIG_IP_SET_MAX=65534" "$out_dir/.config" || {
+    printf 'required CONFIG_IP_SET_MAX=65534 missing after olddefconfig\n' "$option" >&2
+    exit 1
+}
 for option in UBSAN UBSAN_TRAP; do
     ! grep -qx "CONFIG_${option}=y" "$out_dir/.config" || {
         printf 'CONFIG_%s=y must stay disabled on a release kernel\n' "$option" >&2
