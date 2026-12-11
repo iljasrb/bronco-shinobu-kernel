@@ -36,9 +36,15 @@ case "$feature" in
         [[ "$cc" == "bbr3" ]]
         ;;
     susfs)
-        cfg="$(adb shell 'zcat /proc/config.gz 2>/dev/null | grep -c "^CONFIG_KSU_SUSFS=y" || true' | tr -d '\r')"
-        echo "CONFIG_KSU_SUSFS=y in running config: $cfg"
-        [[ "$cfg" == "1" ]]
+        # /proc/config.gz intentionally serves the stock config (see
+        # arch/arm64/configs/stock_defconfig), so probe the driver itself:
+        # root must answer in the ksu context and the served config must
+        # carry no KSU lines.
+        ctx="$(adb shell 'su -c id' | tr -d '\r')"
+        cfg="$(adb shell 'zcat /proc/config.gz 2>/dev/null | grep -c "CONFIG_KSU" || true' | tr -d '\r')"
+        echo "su context: $ctx"
+        echo "CONFIG_KSU lines in served config.gz (stock spoof): $cfg"
+        [[ "$ctx" == *"u:r:ksu:s0"* && "$cfg" == "0" ]]
         ;;
     nomount)
         version="$(adb shell "su -c '/data/adb/modules/nomount/bin/nm version'" | tr -d '\r')"
