@@ -172,7 +172,9 @@ cp "$TEST_UPSTREAM/${url##*/kernel_patches/}" "$output"
     assert "            inputs/boot.img\n" in workflow
     assert "            out/.config\n" in workflow and "include-hidden-files: true" in workflow
     assert "out/shinobu-kernel-*-anykernel3.zip\n" in workflow
-    assert "out/shinobu-kernel-*-anykernel3.zip.sha\n" in workflow
+    assert "out/shinobu-kernel-*-anykernel3.zip\n" in workflow
+    assert "body_path: out/release-notes.md\n" in workflow
+    assert "INFO.md" not in workflow and ".img.sha" not in workflow
     update_workflow = (repo / ".github/workflows/update.yml").read_text()
     assert "name: update source pins" in update_workflow
     assert "./sync-sources.sh --pull-latest all --pins-only" in update_workflow
@@ -181,7 +183,7 @@ cp "$TEST_UPSTREAM/${url##*/kernel_patches/}" "$output"
     assert "automation/source-update" in update_workflow
     assert "lineage-update" not in update_workflow
     assert "out/shinobu-kernel-*-anykernel3.zip\n" in update_workflow
-    assert "out/shinobu-kernel-*-anykernel3.zip.sha\n" in update_workflow
+    assert "out/release-notes.md\n" in update_workflow
     step = workflow.split("      - name: Load project version\n", 1)[1].split("\n      - name:", 1)[0]
     step = textwrap.dedent(step.split("run: |\n", 1)[1])
     run("git", "init", "-q", str(root))

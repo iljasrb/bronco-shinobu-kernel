@@ -74,10 +74,8 @@ jobs:
           name: shinobu-build
           path: |
             out/shinobu-kernel-*.img
-            out/shinobu-kernel-*.img.sha
             out/shinobu-kernel-*-anykernel3.zip
-            out/shinobu-kernel-*-anykernel3.zip.sha
-            out/INFO.md
+            out/release-notes.md
             out/build-manifest
             out/.config
             inputs/boot.img
@@ -99,12 +97,8 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: v${{ needs.build.outputs.version }}
-          body_path: out/INFO.md
+          body_path: out/release-notes.md
           fail_on_unmatched_files: true
           files: |
             out/shinobu-kernel-*.img
-            out/shinobu-kernel-*.img.sha
             out/shinobu-kernel-*-anykernel3.zip
-            out/shinobu-kernel-*-anykernel3.zip.sha
-            out/INFO.md
-            out/build-manifest

@@ -46,17 +46,18 @@ The installer continues after the warning.
 
 ## Download
 
-Download the `.img` file, the `-anykernel3.zip` file, and the `.sha` files
+Download the `.img` file and the `-anykernel3.zip` file
 from [Releases](https://github.com/iljasrb/bronco-shinobu-kernel/releases).
-Read `INFO.md` for the validated build.
-Read `INFO.md` for the file hashes.
 
 Verify the files before you flash them:
 
 ```sh
-sha256sum -c shinobu-kernel-*.img.sha
-sha256sum -c shinobu-kernel-*-anykernel3.zip.sha
+sha256sum shinobu-kernel-*.img
+sha256sum shinobu-kernel-*-anykernel3.zip
 ```
+
+Compare the first 16 characters of each hash with the hashes at the
+end of the release note.
 
 ## Install with AnyKernel3
 

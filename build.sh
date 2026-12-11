@@ -76,45 +76,36 @@ readonly manifest_path="$out_dir/build-manifest"
 printf 'Recorded build manifest at %s\n' "$manifest_path"
 
 readonly kernel_release="$(<"$out_dir/include/config/kernel.release")"
-readonly bakasu_describe="$(git -C "$root_dir/$BAKASU_DIRECTORY" describe --tags --always 2>/dev/null || true)"
-readonly susfs_version="$(sed -n 's/^#define SUSFS_VERSION "\(.*\)"/\1/p' "$root_dir/$KERNEL_DIRECTORY/include/linux/susfs.h" 2>/dev/null | head -1)"
-readonly nomount_version="$(sed -n 's/^version=//p' "$root_dir/$NOMOUNT_DIRECTORY/module/module.prop" 2>/dev/null | head -1)"
-readonly boot_image_directory="${BOOT_IMAGE_URL%/*}"
-readonly lineageos_build="${boot_image_directory##*/}"
 
 cp "$output_boot_img" "$release_img"
-(cd "$out_dir" && sha256sum "$release_name.img" > "$release_name.img.sha")
-(
-    cd "$(dirname -- "$release_zip")" &&
-        sha256sum "$(basename -- "$release_zip")" > "$(basename -- "$release_zip").sha"
-)
-readonly anykernel3_sha="$(cut -d' ' -f1 "$release_zip.sha")"
+
+readonly img_sha16="$(sha256sum "$release_img" | cut -c1-16)"
+readonly zip_sha16="$(sha256sum "$release_zip" | cut -c1-16)"
 
 {
-    printf '# ThinkPhone Shinobu Kernel v%s\n\n' "$PROJECT_VERSION"
-    printf 'Custom kernel for the Motorola ThinkPhone (bronco) on AOSP-based Android 17.\n\n'
-    printf '| | |\n'
-    printf '|---|---|\n'
-    printf '| Stock build | %s |\n' "$lineageos_build"
-    printf '| Kernel | %s |\n' "$kernel_release"
-    printf '| Root | BakaSU %s |\n' "$bakasu_describe"
-    printf '| SUSFS | %s |\n' "$susfs_version"
-    printf '| NoMount | %s |\n' "$nomount_version"
-    printf '| Built | %s |\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    printf '| Boot image SHA-256 | `%s` |\n' "$(cut -d' ' -f1 "$release_img.sha")"
-    printf '| AnyKernel3 ZIP | `%s` |\n' "$(basename -- "$release_zip")"
-    printf '| AnyKernel3 SHA-256 | `%s` |\n' "$anykernel3_sha"
-    printf '\nInstall the BakaSU manager from https://bakasu.org/guide/install. For NoMount,\n'
-    printf 'flash its metamodule too. The AnyKernel3 ZIP is for BakaSU'"'"'s kernel flash\n'
-    printf 'screen and requires current root; after an OTA, flash it to the inactive slot\n'
-    printf 'before rebooting. The installed kernel does not survive an OTA by itself.\n'
-    printf 'The stock build listed above is the validated target; an exact\n'
-    printf 'version/build match is recommended but not necessary. The installer warns\n'
-    printf 'on a mismatch and continues.\n'
-    printf '\nThe kernel advertises android12-5.10, matching its module ABI, so KMI-aware\n'
-    printf 'managers choose the matching module.\n'
-    printf '\nFull instructions: README.\n'
-} > "$out_dir/INFO.md"
+    printf 'Kernel %s for Motorola ThinkPhone (bronco) on AOSP-based Android 17.\n\n' "${kernel_release%%-*}"
+    printf '## Features\n\n'
+    printf -- '- BakaSU root. Built in.\n'
+    printf -- '- SUSFS v2.4.0. Built in.\n'
+    printf -- '- NoMount. Built in.\n'
+    printf -- '- BBRv3 + PLB. Default TCP congestion control.\n'
+    printf -- '- fq_codel. Default qdisc. CAKE is available.\n'
+    printf -- '- BORE scheduler. On by default. Write `0` to `/proc/sys/kernel/sched_bore` to stop BORE.\n'
+    printf -- '- Reflex governor. Available on request.\n'
+    printf -- '- ADIOS I/O scheduler. Available on request.\n'
+    printf -- '- CVE fixes. Built in.\n'
+    printf -- '- NTSync. Built in.\n'
+    printf -- '- DroidSpaces support. Built in.\n'
+    printf -- '- TTL/HL target. Built in.\n'
+    printf -- '- Full ipset set. Built in.\n'
+    printf -- '- CIFS, NFS, SquashFS. Built in.\n'
+    printf -- '- `/proc/config.gz` shows the stock config.\n'
+    printf -- '- Vendor modules keep working. No symbol CRC changes.\n'
+    printf '\n## Hashes\n\n'
+    printf 'SHA-256, first 16 characters:\n\n'
+    printf -- '- `%s`: `%s`\n' "$(basename -- "$release_img")" "$img_sha16"
+    printf -- '- `%s`: `%s`\n' "$(basename -- "$release_zip")" "$zip_sha16"
+} > "$out_dir/release-notes.md"
 
-printf 'Created %s (%s), release checksums, %s, and INFO.md\n' \
-    "$release_img" "$output_boot_img" "$release_zip"
+printf 'Created %s (%s) and %s; short hashes in %s\n' \
+    "$release_img" "$output_boot_img" "$release_zip" "$out_dir/release-notes.md"
