@@ -1,0 +1,38 @@
+diff --git a/Documentation/devicetree/bindings/input/touchscreen/goodix,gt9916.yaml b/Documentation/devicetree/bindings/input/touchscreen/goodix,gt9916.yaml
+index c40d92b7f..85af0d109 100644
+--- a/Documentation/devicetree/bindings/input/touchscreen/goodix,gt9916.yaml
++++ b/Documentation/devicetree/bindings/input/touchscreen/goodix,gt9916.yaml
+@@ -21,6 +21,7 @@ properties:
+     enum:
+       - goodix,gt9897
+       - goodix,gt9916
++      - goodix,gt9916P
+ 
+   reg:
+     maxItems: 1
+diff --git a/drivers/input/touchscreen/goodix_berlin_i2c.c b/drivers/input/touchscreen/goodix_berlin_i2c.c
+index 929090a09..380cbdf90 100644
+--- a/drivers/input/touchscreen/goodix_berlin_i2c.c
++++ b/drivers/input/touchscreen/goodix_berlin_i2c.c
+@@ -63,6 +63,8 @@ MODULE_DEVICE_TABLE(i2c, goodix_berlin_i2c_id);
+ 
+ static const struct of_device_id goodix_berlin_i2c_of_match[] = {
+ 	{ .compatible = "goodix,gt9916", .data = &gt9916_data },
++	/* bronco (SM8475) ships the same IC as gt9916P */
++	{ .compatible = "goodix,gt9916P", .data = &gt9916_data },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, goodix_berlin_i2c_of_match);
+diff --git a/drivers/input/touchscreen/goodix_berlin_spi.c b/drivers/input/touchscreen/goodix_berlin_spi.c
+index 01f850f48..07e1bfd0b 100644
+--- a/drivers/input/touchscreen/goodix_berlin_spi.c
++++ b/drivers/input/touchscreen/goodix_berlin_spi.c
+@@ -182,6 +182,8 @@ MODULE_DEVICE_TABLE(spi, goodix_berlin_spi_ids);
+ static const struct of_device_id goodix_berlin_spi_of_match[] = {
+ 	{ .compatible = "goodix,gt9897", .data = &gt9897_data },
+ 	{ .compatible = "goodix,gt9916", .data = &gt9916_data },
++	/* bronco (SM8475) ships the same IC as gt9916P */
++	{ .compatible = "goodix,gt9916P", .data = &gt9916_data },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, goodix_berlin_spi_of_match);
