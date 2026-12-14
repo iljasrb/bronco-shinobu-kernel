@@ -1,6 +1,7 @@
 # Mainline Linux on bronco (SM8475)
 
-Status: research + plan. Nothing here is a working product yet.
+Status: M0 builds. M1/M2 (bronco DTS + DTB delivery) are written but not yet
+compiled or hardware-tested. Nothing here is a working product yet.
 
 "Mainline" in this document means the upstream kernel from
 `git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git` (stable line
@@ -61,13 +62,19 @@ Consequences for a mainline image:
    `mkbootimg.py` writes `--dtb` only for header v2. Checked the stock bronco
    `boot.img`: its kernel carries **no appended DTB** (no FDT magic anywhere in
    the decompressed image), and upstream arm64 has no appended-DTB support at
-   all. So a mainline DTB has to be delivered through the **dtbo partition**
-   (24 MB, `BOARD_USES_QCOM_MERGE_DTBS_SCRIPT`) or **vendor_boot**, which also
-   means a `mkdtboimg` style tool is needed — it is not part of the pinned
-   `system/tools/mkbootimg` checkout.
-4. **Unknown and decisive**: whether Motorola's ABL merges its own DTBO
-   fragments on top of the selected DTB (Samsung SM8450 does, which is why
-   those ports need `uniLoader`). This is the first thing to test on hardware.
+   all. The **base DTB lives in `vendor_boot.img`**: the stock image's DTB blob
+   is two concatenated FDTs (479,599 B each, differing only in the root
+   `qcom,msm-id` entry), and the `dtbo` partition holds 5 overlay entries that
+   ABL applies on top of that base. So M2 replaces the base DTB inside
+   `vendor_boot` with the mainline DTB and writes a valid **empty** `dtbo.img`
+   (24 MB, zero entries) so the stock overlays cannot be applied to the
+   mainline tree. `mkbootimg.py` needs `--vendor_boot` (not `--output`) for
+   this; host `mkdtboimg create` refuses an empty entry list, hence the
+   inline header writer in `mainline/build.sh`.
+4. **Unknown and decisive**: whether Motorola's ABL accepts a mainline DTB in
+   `vendor_boot` and tolerates an empty `dtbo` partition untouched (Samsung
+   SM8450 merges its own DTBO fragments, which is why those ports need
+   `uniLoader`). This is the first thing to test on hardware.
 
 ## Milestones
 
@@ -83,19 +90,29 @@ pinned clang and repacks the stock boot image:
 | boot image | 46,510,080 B, header v4, stock ramdisk preserved byte for byte |
 | compiler | `clang-r596125` (LLVM 22.0.2) — LLVM 23 cannot build upstream 7.3, see `docs/toolchain.md` |
 
-The DTB is a stand-in (`qcom/sm8450-qrd.dtb`): it is written next to the image
-as `out-mainline/dtb-mainline.dtb` and *not* packed into the boot image,
-because a header-v4 image has no field for it (see above).
+M0 used a stand-in DTB (`qcom/sm8450-qrd.dtb`), written next to the image
+as `out-mainline/dtb-mainline.dtb`. M1/M2 replace it with the bronco DTB.
 
-M1 — DTS skeleton. Write `sm8475.dtsi` (sm8450 base + cape deltas) and
-`sm8475-motorola-bronco.dts` from the downstream `moto-waipio-bronco` DTS in
-`kernel-devicetrees/qcom/cape-bronco-*.dts*`, with `qcom,msm-id`/`board-id`,
-`simplefb`, UFS, USB gadget. Goal: enumerate as much as possible.
+M1 — DTS skeleton. **Written, pending first build.** `mainline/dts/sm8475.dtsi`
+(sm8450 base + cape deltas: eUSB2 PHY, SM8475 UFS PHY, `qcom,sm8475-*`
+clock compatibles, SM8475 GPU OPP table) and
+`mainline/dts/sm8475-motorola-bronco.dts` (from the downstream
+`cape-bronco-*` DTS in `kernel-devicetrees/qcom/`), with
+`qcom,msm-id = <QCOM_ID_SM8475 0x10000>` and an empty `qcom,board-id`
+(mirroring the stock base DTB), `simplefb` at the stock splash region
+`0xb8000000` (1080x2412), UFS, USB 2.0 gadget, gt9916P touch on SPI4,
+gpio-keys and pmic-glink USB-C. Two small driver patches live in
+`mainline/patches/`: `goodix,gt9916P` support (0001) and the SM8475 TLMM
+pinctrl driver (0002) — both verified `git apply --check` against pristine
+7.3.8. Goal: enumerate as much as possible.
 
-M2 — Go/no-go on hardware. Flash a header-v4 `boot.img` with the mainline
-Image plus the DTB delivered through `dtbo` (see the boot contract above),
-built with `simplefb` console. Success = kernel messages on screen and
-USB/adb up. Failure (silent hang) = ABL is clobbering the DT → port
+M2 — Go/no-go on hardware. **Packaging written, pending build + hardware.**
+`mainline/build.sh` now builds only `qcom/sm8475-motorola-bronco.dtb`,
+repacks the stock header-v4 `boot.img` with the mainline Image, repacks the
+stock `vendor_boot.img` swapping only its DTB blob for the bronco DTB, and
+writes the empty 24 MB `dtbo.img` (see the boot contract above). Flash all
+three, built with `simplefb` console. Success = kernel messages on screen
+and USB/adb up. Failure (silent hang) = ABL is clobbering the DT → port
 `uniLoader` (SM8450 target already exists) so the DT never leaves our control.
 
 M3 — Core drivers. Display (DPU/DSI + panel driver, see r8q's panel work),

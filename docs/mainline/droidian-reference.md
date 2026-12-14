@@ -12,9 +12,10 @@ GitHub/GitLab/kernel.org), not from READMEs alone. Companion to
 - **It is a working product today** — an official Droidian port with most
   phone features working — but on Halium/Debian userspace, not AOSP.
 - **A working mainline bronco is not a download-and-flash step.** M0
-  (compile + repack) is already done on this branch. The blockers are the
-  same as before: no bronco DTS, no panel driver, the untested ABL/DTBO
-  question, and no upstream IPA/CAMSS. What changed is that the nearest
+  (compile + repack) is already done on this branch, and an M1 bronco DTS
+  now exists locally (not upstream). The remaining blockers: no panel
+  driver, the untested ABL/DTBO question, and no upstream IPA/CAMSS. What
+  changed is that the nearest
   cape-family mainline board (Nothing Phone 2) now gives us a concrete
   `sm8475.dtsi` + board skeleton to port from, instead of starting the
   SoC layer from `sm8450.dtsi` alone.
@@ -101,11 +102,13 @@ From `kernel-devicetrees/qcom/` (already local):
 - Boards: `cape-moto-bronco-base.dts` (+`cape-v2-`), overlays for
   charger, touchscreen, fingerprint, haptics, sensors, thermal;
   display in `qcom/display/display/cape-sde-display-bronco-*.dtsi`.
-- Touch: `goodix,gt9916P`. Upstream 7.3.8 already has the Goodix Berlin
-  driver with `gt9916` data (I2C and SPI variants) — bronco needs the
-  `P` compatible accepted and `CONFIG_TOUCHSCREEN_GOODIX_BERLIN_I2C=m`
-  (currently **not set** in `out-mainline/.config` and absent from
-  `mainline/bronco.config`). Small, not zero.
+- Touch: `goodix,gt9916P` on **SPI4** at 1 MHz (reset tlmm 20 active low,
+  IRQ tlmm 21 edge-falling; avdd/vddio = L11C 3.0 V / L2C 1.8 V). Upstream
+  7.3.8 already has the Goodix Berlin driver with `gt9916` data — bronco
+  needs the `P` compatible accepted in both the SPI and I2C match tables
+  (patch `0001` in `mainline/patches/`) and
+  `CONFIG_TOUCHSCREEN_GOODIX_BERLIN_SPI=y` (now in `mainline/bronco.config`;
+  the I2C variant is not used on this board). Small, not zero.
 - Panel: two 1080x2400 DSC 144 Hz parts across SKUs —
   **Tianma NT37703** and **CSOT VTDR6115** (plus NT37701), presented
   downstream as generic `qcom,dsi-display` with init sequences in
@@ -115,8 +118,10 @@ From `kernel-devicetrees/qcom/` (already local):
 - Charger: downstream `qti_glink_charger`/`mmi_charger` nodes. Upstream
   `qcom,pmic-glink` (in our fragment) covers USB-C/PD; the battery
   charger/fuel-gauge path on cape still has to be mapped in M1/M3.
-- Boot contract unchanged from README.md: header v4, DTB via the 24 MB
-  `dtbo` partition, splash framebuffer at `0xb8000000`.
+- Boot contract unchanged from README.md: header v4, base DTB inside
+  `vendor_boot.img` (stock overlays live in the 24 MB `dtbo` partition; M2
+  clears `dtbo` so they are not applied to the mainline tree), splash
+  framebuffer at `0xb8000000`.
 
 ## So: can we build a working one easily now?
 
@@ -124,14 +129,15 @@ Three different meanings of "build", three different answers:
 
 1. **Compile it** — already done (M0): `mainline/build.sh` produces a
    7.3.8 Image + header-v4 repack. Re-running it is the easy part.
-2. **Boot it on bronco (M1+M2)** — the next real step, now smaller:
-   port `sm8475.dtsi` from sm8450-mainline (verify each compatible
-   against 7.3.8 drivers), model `sm8475-motorola-bronco.dts` on
+2. **Boot it on bronco (M1+M2)** — the next real step, now smaller, and
+   the DTS/config/packaging half is written: `mainline/dts/sm8475.dtsi`
+   ported from sm8450-mainline (each compatible verified against 7.3.8
+   drivers), `mainline/dts/sm8475-motorola-bronco.dts` modelled on
    `sm8475-nothing-pong.dts` + downstream `cape-moto-bronco-base.dts`
-   (reserved memory, splash simplefb, UFS, USB-C, UART), add the
-   touch config, deliver the DTB via `dtbo`, and answer the ABL
-   question on hardware. Days-to-weeks of board work, with a real
-   silent-hang risk that only hardware resolves.
+   (reserved memory, splash simplefb, UFS, USB-C), the SPI touch config,
+   and DTB delivery via `vendor_boot` with an emptied `dtbo`. What remains
+   is the first build of that DTB/kernel and answering the ABL question
+   on hardware — with a real silent-hang risk that only hardware resolves.
 3. **Daily-usable phone (M3–M5)** — no shortcut found in either
    reference: new panel driver(s), charger mapping, then the AOSP
    mainline userspace (r8q template + `soc/sm8475`), with mobile data
@@ -141,14 +147,15 @@ Three different meanings of "build", three different answers:
 
 ## Concrete next steps (in order)
 
-1. M1: add `sm8475.dtsi` (ported) + `sm8475-motorola-bronco.dts`
-   skeleton to `linux-mainline`, `qcom,msm-id`/`board-id` from the
-   downstream base DTS, simplefb console; add
-   `CONFIG_TOUCHSCREEN_GOODIX_BERLIN_I2C=m` (+ core) to
-   `mainline/bronco.config`.
-2. M2: build with the bronco DTB, package it as `dtbo.img`
-   (24 MB partition), flash boot+dtbo, capture pstore/console.
-   Silent hang ⇒ uniLoader fallback decision.
+1. M1 (written, pending build): `mainline/dts/sm8475.dtsi` (ported) +
+   `mainline/dts/sm8475-motorola-bronco.dts` skeleton (copied into the
+   pinned tree by `build.sh`), `qcom,msm-id`/`board-id` from the
+   downstream base DTS, simplefb console;
+   `CONFIG_TOUCHSCREEN_GOODIX_BERLIN_SPI=y` in `mainline/bronco.config`,
+   plus patches 0001 (gt9916P) and 0002 (SM8475 pinctrl).
+2. M2: build the bronco DTB/kernel, package the DTB into `vendor_boot.img`
+   and write the empty 24 MB `dtbo.img`, flash boot+vendor_boot+dtbo,
+   capture pstore/console. Silent hang ⇒ uniLoader fallback decision.
 3. M3 only after M2 boots: panel driver from downstream
    `dsi-panel-mot-tianma-nt37703-*/csot-vtdr6115-*` sequences;
    charger/fuel-gauge mapping; suspend investigation.
