@@ -4,7 +4,7 @@ Status: research + plan. Nothing here is a working product yet.
 
 "Mainline" in this document means the upstream kernel from
 `git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git` (stable line
-**v7.3.x**, development line **v7.4-rc6** as of this writing) — not the
+**v7.3.x**, development line **v7.4-rc7** as of this writing) — not the
 Android Common Kernel, and not the vendor 5.10 tree this repository ships
 today.
 
@@ -123,8 +123,14 @@ KernelSU 3.3.1 with inline hooks); expect no SUSFS/NoMount at first.
 - `vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_samsung_r8q`
   — device tree, `lineage-24.0`. Anatomy in [r8q-reference.md](r8q-reference.md).
 - `gitlab.com/vanadium-oss/sm8250/mainline/linux` — their kernel fork, base
-  **Linux 7.4-rc5** with ~40 patches (branches `lineage-24.0/7.4-rc5/r8q`,
-  `lineage-24.0/7.3.5/r8q`).
+  **Linux 7.4-rc7** with ~40 patches (branch `vanadium/mainline`; was
+  `lineage-24.0/7.4-rc5/r8q` when first documented here).
+- `github.com/droidian-devices/linux-android-lenovo-bronco` + the Droidian
+  device page — official bronco port, but on a **downstream 5.10** kernel,
+  not mainline; anatomy and reuse limits in
+  [droidian-reference.md](droidian-reference.md), which also covers
+  `sm8450-mainline/linux` (`sm8475.dtsi`, Nothing Phone 2 board) as the
+  closest cape-family mainline skeleton to port from.
 - `github.com/me-cafebabe-aosp-mainline/{android_device_mainline_common,
   android_device_mainline_qcom-common,android_kernel_mainline_configs}`
   (mirrored under `github.com/LineageOS/`), docs in `docs/KERNELS.md`,
