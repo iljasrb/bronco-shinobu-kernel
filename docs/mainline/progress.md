@@ -42,6 +42,3 @@ mobile data (IPA)             ░░░░░░░░░░░░░░░░�
 root (KernelSU)               █░░░░░░░░░░░░░░░░░░░   4%
 AOSP userspace product        ░░░░░░░░░░░░░░░░░░░░   0%
 ```
-
-Scores are "work written", not "phone working" — nothing has been flashed yet.
-Method and per-area detail: [roadmap.md](roadmap.md).
