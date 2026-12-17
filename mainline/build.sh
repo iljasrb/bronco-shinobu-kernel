@@ -166,8 +166,16 @@ pack_boot_image() {
     local dtb="$out_dir/arch/arm64/boot/dts/$MAINLINE_DTB"
     local kernel_image="$out_dir/arch/arm64/boot/Image"
     local output_boot_img="${OUTPUT_BOOT_IMG:-$out_dir/boot-mainline.img}"
+    # MAINLINE_RAMDISK replaces the stock ramdisk with a self-contained one,
+    # which is how a boot gets a console when no matching Android system
+    # exists to run (see mainline/console/).
+    local ramdisk="${MAINLINE_RAMDISK:-}"
     local work_dir
 
+    [[ -z "$ramdisk" ]] || [[ -f "$ramdisk" ]] || {
+        printf 'MAINLINE_RAMDISK does not exist: %s\n' "$ramdisk" >&2
+        exit 1
+    }
     [[ -f "$input_boot_img" ]] || {
         printf 'stock boot image is missing at %s\n' "$input_boot_img" >&2
         exit 1
@@ -189,20 +197,29 @@ pack_boot_image() {
         --format=mkbootimg -0 > "$work_dir/mkbootimg.args"
 
     # Keep everything from the stock image (ramdisk, cmdline, bootconfig,
-    # header version, pagesize) and swap only the kernel.
+    # header version, pagesize) and swap only the kernel — plus the ramdisk
+    # when MAINLINE_RAMDISK asked for a replacement.
     local -a mkbootimg_args=()
-    local arg
+    local arg expected_ramdisk
     while IFS= read -r -d '' arg; do
         case "$arg" in
             --kernel) IFS= read -r -d '' _ ;;
+            --ramdisk) [[ -n "$ramdisk" ]] && IFS= read -r -d '' _ \
+                || mkbootimg_args+=("$arg") ;;
             *) mkbootimg_args+=("$arg") ;;
         esac
     done < "$work_dir/mkbootimg.args"
+    expected_ramdisk="$work_dir/unpacked/ramdisk"
 
     # A header-v3/v4 boot image has no dtb field. bronco receives its DTB
     # through vendor_boot below; keep a copy next to the image for inspection.
+    if [[ -n "$ramdisk" ]]; then
+        expected_ramdisk="$ramdisk"
+    fi
+
     python3 "$root_dir/$MKBOOTIMG_DIRECTORY/mkbootimg.py" \
         "${mkbootimg_args[@]}" --kernel "$kernel_image" \
+        --ramdisk "$expected_ramdisk" \
         --output "$work_dir/boot.img"
 
     check_image_size boot "$input_boot_img" "$work_dir/boot.img"
@@ -210,7 +227,7 @@ pack_boot_image() {
     python3 "$root_dir/$MKBOOTIMG_DIRECTORY/unpack_bootimg.py" \
         --boot_img "$work_dir/boot.img" --out "$work_dir/verified" --format=info
     cmp "$kernel_image" "$work_dir/verified/kernel"
-    cmp "$work_dir/unpacked/ramdisk" "$work_dir/verified/ramdisk"
+    cmp "$expected_ramdisk" "$work_dir/verified/ramdisk"
 
     mkdir -p "$(dirname -- "$output_boot_img")"
     cp "$work_dir/boot.img" "$output_boot_img"

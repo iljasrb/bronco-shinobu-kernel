@@ -133,14 +133,31 @@ What was tried on an unlocked bronco (`securestate: flashing_unlocked`), slot
    own vendor ramdisk) and only our Image left in `boot`. Result: **identical
    failure**, so our DTB is not the blocker.
 
+4. A fourth run replaced the LineageOS ramdisk with a self-contained one
+   (`mainline/console/`): a static aarch64 `/init` that mounts configfs,
+   builds a USB ACM gadget on the first UDC and dumps `/dev/kmsg` to
+   `/dev/ttyGS0`, so a boot would hand us the kernel log over USB with no
+   Android userspace in the picture. Flashed as
+   `MAINLINE_RAMDISK=out-mainline/ramdisk-console.cpio.gz`. Result: the device
+   disappeared from USB completely for minutes — no adb, no fastboot, no
+   `ttyACM*` — which is the first result that differs from a fast fallback,
+   but it is still unattributable: either the kernel never reached `/init`, or
+   it did and `dwc3` never enumerated.
+
 The phone was recovered with `fastboot --set-active=b` (slot `_b` still held a
-working system). Conclusion: with `inputs/` pinned to LineageOS images on a
-phone running Motorola firmware, a failed boot cannot be attributed — the
-LineageOS boot ramdisk has no matching system to start, and nothing in the
-image gives us a console. The ABL question needs a matched baseline first:
-either the stock `boot.img`/`vendor_boot.img` for the installed build, or a
-real LineageOS install to test against. Until then M2 stays unanswered, and
-the DTB-delivery design is neither confirmed nor refuted.
+working system) after runs 1–3, and again after run 4. Conclusion: with
+`inputs/` pinned to LineageOS images on a phone running Motorola firmware, a
+failed boot cannot be attributed — the LineageOS boot ramdisk has no matching
+system to start, and the one console we built never appeared. The ABL question
+needs a matched baseline first: either the stock
+`boot.img`/`vendor_boot.img` for the installed build, or a real LineageOS
+install to test against. Until then M2 stays unanswered, and the DTB-delivery
+design is neither confirmed nor refuted.
+
+Note for whoever picks this up: `mainline/m2-test.sh` runs these variants and
+records timings, but it must be given `--serial` when a second android device
+is attached — an unattributed early run reported "userspace" because another
+phone on the same host answered adb.
 
 M3 — Core drivers. Display (DPU/DSI + panel driver, see r8q's panel work),
 Adreno 730, touch controller, USB-C/charger, WiFi/BT (WCN6855), suspend.
