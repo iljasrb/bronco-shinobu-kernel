@@ -640,11 +640,19 @@ static void mount_one(const char *target, const char *fstype, long flags)
 {
 	long rc;
 
+	/* A failing mkdirat must not stop the mount. With CONFIG_CONFIGFS_FS=y,
+	 * configfs_init() registers /sys/kernel/config itself through
+	 * sysfs_create_mount_point() (fs/configfs/mount.c), so mkdirat returns
+	 * EEXIST there and mkdir_ok() turns that into success. If the node were
+	 * missing, sysfs could not provide it either: it is a kernfs tree
+	 * without syscall_ops, so kernfs_iop_mkdir() answers EPERM for every
+	 * directory in it (fs/kernfs/dir.c). Report whatever happened and let
+	 * the mount decide - that is the only order that works for all four
+	 * filesystems. */
 	rc = mkdir_ok(target);
-	if (rc < 0) {
-		say_step("mkdirat ", target, rc);
-		return;
-	}
+	if (rc < 0)
+		say_step("mkdirat mount point ", target, rc);
+
 	rc = x_mount(fstype, target, fstype, flags);
 	if (rc == -EBUSY) {
 		/* Already mounted. That is the normal case for /dev:
@@ -794,6 +802,16 @@ static void kmsg_drain(void)
 		}
 		if (start < (u64)n)
 			kmsg_record(buf + start, (u64)n - start);
+
+		/* Backpressure: when the USB console cannot take more right now
+		 * (the host has not opened or read the port yet), stop pulling
+		 * records out of the ring buffer for this pass. The history
+		 * keeps what was already read, the ring buffer keeps the rest,
+		 * and the next pass continues from the same position after the
+		 * 100 ms sleep. Without this, a stalled dump would cost a
+		 * retry timeout per record. */
+		if (tty_fd >= 0 && tty_sent < hist_len)
+			return;
 	}
 }
 

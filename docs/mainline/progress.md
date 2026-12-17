@@ -9,7 +9,7 @@ verified on hardware          ░░░░░░░░░░░░░░░░�
 
 ```text
 M0 build                      ████████████████████ 100%
-M1 DTS                        █████████████████░░░  85%
+M1 DTS                        ██████████████████░░  90%
 M2 DTB delivery               ████████████░░░░░░░░  60%
 M3 core drivers               ██░░░░░░░░░░░░░░░░░░  10%
 M4 userspace                  ░░░░░░░░░░░░░░░░░░░░   0%
@@ -19,11 +19,11 @@ M5 mobile data + camera       ░░░░░░░░░░░░░░░░�
 ## areas
 
 ```text
-boot chain (ABL DT delivery)  █████████████░░░░░░░  65%
-build & packaging             █████████████░░░░░░░  67%
+boot chain (ABL DT delivery)  █████████████░░░░░░░  67%
+build & packaging             ██████████████░░░░░░  70%
 core SoC platform             ███████████░░░░░░░░░  54%
 storage (UFS + ICE)           █████████████░░░░░░░  67%
-USB gadget / adb              █████████████░░░░░░░  64%
+USB gadget / adb              █████████████░░░░░░░  65%
 USB-C / PD / role switch      ████████████░░░░░░░░  62%
 touch (gt9916P)               █████████████░░░░░░░  65%
 display controller (DPU/DSI)  ███████░░░░░░░░░░░░░  34%

@@ -16,7 +16,8 @@ config, DTS, patches) and the downstream DTS in `kernel-devicetrees/qcom/`.
 | Overall progress toward a daily-usable mainline bronco | **~30 %** |
 | Hardware-verified (a feature proven on the phone) | **0 %** — nothing has been flashed yet |
 | Kernel builds with the bronco DTB | **yes** (2026-12-17): `mainline/build.sh` completes, `Image` 43,796,992 B, bronco DTB 146,310 B with `__symbols__` |
-| Flashed on hardware | **yes, and it does not reach userspace** — three flashes, three fast fallbacks to the bootloader; our DTB was ruled out by a control test |
+| Flashed on hardware | **yes, and it does not reach userspace** — four flashes, three fast fallbacks and one clean disappearance from USB; our DTB was ruled out by a control test |
+| Offline triage | payload, header, initramfs support, the whole USB gadget path and reserved-memory coverage all ruled out; one real defect found (`/memory` path) and fixed — [m2-triage.md](m2-triage.md) |
 | Decisive unknown | whether Motorola ABL hands our DT to the kernel untouched |
 | Hardest missing drivers | IPA (mobile data), CAMSS for waipio (camera), panel, audio card |
 
@@ -84,11 +85,11 @@ Verified upstream coverage in the pinned tree (`linux-mainline/`):
 
 | Area | Driver | Wiring | Hardware | % | Why it is not higher |
 |---|---|---|---|---|---|
-| Build and packaging tooling | 100 | 90 | 0 | 67 | M0 proved the boot-image path; the `vendor_boot` + dtbo path has never run |
-| DT delivery through Motorola ABL | 95 | 90 | 0 | 65 | packaging verified and the DTB builds with the right ids and symbols; hardware testing shows ABL still does not reach userspace, and a control run proved our DTB is not the cause |
+| Build and packaging tooling | 100 | 100 | 0 | 70 | M0 proved the boot-image path; the `vendor_boot` + dtbo path has never run |
+| DT delivery through Motorola ABL | 95 | 95 | 0 | 67 | packaging verified and the DTB builds with the right ids and symbols; hardware testing shows ABL still does not reach userspace, and a control run proved our DTB is not the cause |
 | Core SoC platform | 90 | 60 | 0 | 54 | cape deltas and regulators wired; OPP/icc/cpufreq board policy missing |
 | Storage (UFS + inline crypto) | 100 | 90 | 0 | 67 | `sm8475-qmp-ufs-phy` node written, unbuilt |
-| USB gadget / adb | 95 | 85 | 0 | 64 | HS-only `dwc3` + eUSB2 node written, unbuilt |
+| USB gadget / adb | 95 | 90 | 0 | 65 | HS-only `dwc3` + eUSB2 node written, unbuilt |
 | USB-C, PD and role switch | 90 | 85 | 0 | 62 | pmic-glink + fsa4480 + ptn3222 nodes written, unbuilt |
 | Display controller (DPU/DSI) | 85 | 0 | 0 | 34 | M1 deliberately boots `simplefb`; mdss not wired for bronco |
 | Panel driver and backlight | 10 | 0 | 0 | 4 | no driver for Tianma NT37703 / CSOT VTDR6115 |
