@@ -60,6 +60,31 @@ variant=""
 boot_img="$out_dir/boot-mainline.img"
 vendor_boot_img="$out_dir/vendor_boot-mainline.img"
 dtbo_img="$out_dir/dtbo-mainline.img"
+
+explicit_boot=""
+explicit_vendor_boot=""
+explicit_dtbo=""
+
+# Named variants from docs/mainline/m2-triage.md. They only pick images; every
+# explicit --boot/--vendor-boot/--dtbo still wins.
+preset_images() {
+    case "$1" in
+        console-mem)      # our DTB (with /memory) + console initramfs
+            boot_img="$out_dir/boot-mainline.img"
+            vendor_boot_img="$out_dir/vendor_boot-mainline.img"
+            dtbo_img="$out_dir/dtbo-mainline.img" ;;
+        console-control)  # same kernel, stock vendor_boot DTB back in place
+            boot_img="$out_dir/boot-mainline.img"
+            vendor_boot_img="$root_dir/inputs/vendor_boot.img"
+            dtbo_img="$out_dir/dtbo-mainline.img" ;;
+        console-bootonly) # boot image only; leave vendor_boot/dtbo as they are
+            boot_img="$out_dir/boot-mainline.img"
+            vendor_boot_img=""
+            dtbo_img="" ;;
+        *) return 0 ;;
+    esac
+    return 0
+}
 allow_slot_b=0
 do_recover=0
 force_flash=0
@@ -83,7 +108,10 @@ Flash one M2 variant to slot _a of an unlocked bronco, reboot, watch for adb
 and fastboot every 0.5 s, and write one report per run plus an index line.
 
 The variant name labels the run; it becomes part of a directory name, so it
-must match [A-Za-z0-9._-]+.
+must match [A-Za-z0-9._-]+. These names also pick the image set:
+  console-mem       boot + our vendor_boot + our dtbo      (defaults)
+  console-control   boot + the stock inputs/vendor_boot.img + our dtbo
+  console-bootonly  boot image only, nothing else written
 
 Options:
   --boot PATH         boot image            (default: out-mainline/boot-mainline.img)
@@ -325,17 +353,17 @@ while (($#)); do
             ;;
         --boot)
             require_value "$arg" "${1:-}"
-            boot_img="$1"
+            boot_img="$1"; explicit_boot="$1"
             shift
             ;;
         --vendor-boot)
             require_value "$arg" "${1:-}"
-            vendor_boot_img="$1"
+            vendor_boot_img="$1"; explicit_vendor_boot="$1"
             shift
             ;;
         --dtbo)
             require_value "$arg" "${1:-}"
-            dtbo_img="$1"
+            dtbo_img="$1"; explicit_dtbo="$1"
             shift
             ;;
         --serial)
@@ -371,6 +399,13 @@ while (($#)); do
             ;;
     esac
 done
+
+# A known variant name may pick the image set; explicit flags were recorded
+# above and are re-applied on top.
+preset_images "$variant"
+[[ -z "$explicit_boot" ]] || boot_img="$explicit_boot"
+[[ -z "$explicit_vendor_boot" ]] || vendor_boot_img="$explicit_vendor_boot"
+[[ -z "$explicit_dtbo" ]] || dtbo_img="$explicit_dtbo"
 
 [[ "$poll_timeout" =~ ^[0-9]+$ ]] && (( poll_timeout > 0 && poll_timeout <= 3600 )) ||
     fail "--timeout must be a positive number of seconds, got '$poll_timeout'" 2
@@ -431,9 +466,14 @@ fi
     fail "variant name must match [A-Za-z0-9._-]+, got '$variant'" 2
 
 check_tools
+# An empty path means "do not touch that partition" (the console-bootonly
+# preset); anything else must exist.
 for image in "$boot_img" "$vendor_boot_img" "$dtbo_img"; do
-    [[ -f "$image" ]] || fail "image not found: $image (build it with mainline/build.sh, or pass --boot/--vendor-boot/--dtbo)"
+    [[ -z "$image" || -f "$image" ]] ||
+        fail "image not found: $image (build it with mainline/build.sh, or pass --boot/--vendor-boot/--dtbo)"
 done
+[[ -n "$boot_img$vendor_boot_img$dtbo_img" ]] ||
+    fail 'every image path is empty; nothing to flash'
 
 # --- preconditions: fastboot present, test slot active ----------------------
 
@@ -505,6 +545,13 @@ for partition in boot vendor_boot dtbo; do
         vendor_boot) image="$vendor_boot_img" ;;
         dtbo) image="$dtbo_img" ;;
     esac
+    if [[ -z "$image" ]]; then
+        # Empty path: this variant deliberately leaves the partition alone.
+        image_sha[$partition]="-"
+        image_bytes[$partition]="0"
+        image_action[$partition]="skip (not part of this variant)"
+        continue
+    fi
     image_sha[$partition]="$(sha256_of "$image")"
     image_bytes[$partition]="$(stat --format=%s -- "$image")"
 
