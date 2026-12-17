@@ -156,13 +156,16 @@ Have: DPU/DSI for SM8450 upstream, Adreno a7xx in mesa/msm, splash
 framebuffer that already works at boot.
 
 Need, in order:
-1. **Panel driver.** Two SKUs: Tianma NT37703 and CSOT VTDR6115, 1080×2400
-   DSC 144 Hz command mode. Init sequences exist downstream in
-   `dsi-panel-mot-*`. Upstream pattern is a small `panel-novatek-nt37703.c` /
-   `panel-visionox-vtdr6115.c` with DSC setup and `mipi_dsi_dcs_set_display_brightness`
-   for backlight. The generic `motorola,mot-panel` driver is worth reading
-   first — if it can express our panel from DT alone it saves a driver, but a
-   144 Hz DSC command panel almost certainly needs real sequences. Size L.
+1. **Panel driver.** Two parts: Tianma NT37703 and CSOT VTDR6115, 1080×2400
+   DSC, 144 Hz, both `dsi_video_mode` (not command mode, so no TE pin). Each
+   part appears in three DT variants and the tree does not say which SKU got
+   which — see [panel-bring-up.md](panel-bring-up.md), which also transcribes
+   the init sequences and costs the driver work out against the upstream
+   panel API. Upstream pattern is a small `panel-novatek-nt37703.c` /
+   `panel-visionox-vtdr6115.c` with DSC setup and
+   `mipi_dsi_dcs_set_display_brightness` for backlight. The generic
+   `motorola,mot-panel` driver is worth reading first — if it can express our
+   panel from DT alone it saves a driver, but these sequences are real. Size L.
 2. Wire mdss/mdp/dsi0 + panel + `dispcc` GDSC + backlight to the board, then
    retire `simplefb`. Size M.
 3. GPU: zap shader firmware, GMU, cooling maps, GPU OPP validation. Size M.
@@ -305,8 +308,8 @@ board in public has mobile data or camera today.
    build, or a real LineageOS install) *and* a way to see output — the
    `simplefb` console produced nothing on screen. Details in
    [README.md](README.md) under M2.
-2. **Panel.** Two SKUs, no upstream driver, DSC 144 Hz command mode. The most
-   likely place a working-but-headless port stays headless.
+2. **Panel.** Two parts × three variants, no upstream driver, DSC 144 Hz video
+   mode. The most likely place a working-but-headless port stays headless.
 3. **Sensors.** No upstream precedent for SSC; may force AP-side drivers or
    may be impossible for some chips.
 4. **Suspend.** Never proven on waipio-class boards; plan for no suspend.

@@ -9,8 +9,8 @@ Where a claim could not be confirmed from a file in the tree it is marked
 so anything that depends on how the vendor driver interprets a DT property is
 inference, not fact.
 
-Two corrections to what `docs/mainline/roadmap.md` currently says about this
-panel, both established below:
+Two corrections to how `docs/mainline/roadmap.md` described this panel when this
+was written, both established below:
 
 | Roadmap claim | What the DTS actually says |
 |---|---|
@@ -696,8 +696,8 @@ zero bytes to `66` (§2.7).
 
 G4 requires DPU + DSI + panel to take over from `simplefb`. The splash
 framebuffer is declared 1080x2412 (§2.4) while the panel is 1080x2400, and no
-kernel of ours has run on the phone yet (see `docs/mainline/README.md` for the
-M2 state). If ABL leaves the DSI controller programmed in a state mainline's
+kernel of ours has booted on the phone yet (see `docs/mainline/README.md` for
+the M2 state). If ABL leaves the DSI controller programmed in a state mainline's
 `mdss` probe does not expect, the first modeset is where it will show.
 
 Cheapest test: before any panel work, at M2, boot with
