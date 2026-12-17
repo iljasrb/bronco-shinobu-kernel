@@ -15,7 +15,8 @@ config, DTS, patches) and the downstream DTS in `kernel-devicetrees/qcom/`.
 |---|---|
 | Overall progress toward a daily-usable mainline bronco | **~30 %** |
 | Hardware-verified (a feature proven on the phone) | **0 %** — nothing has been flashed yet |
-| Kernel builds with the bronco DTB | **not yet** — the DTS compiles standalone in `dtc`, but the kernel build with `mainline/patches/` and the `vendor_boot`/`dtbo` packaging has never run |
+| Kernel builds with the bronco DTB | **yes** (2026-12-17): `mainline/build.sh` completes, `Image` 43,796,992 B, bronco DTB 146,310 B with `__symbols__` |
+| Flashed on hardware | **yes, and it does not reach userspace** — three flashes, three fast fallbacks to the bootloader; our DTB was ruled out by a control test |
 | Decisive unknown | whether Motorola ABL hands our DT to the kernel untouched |
 | Hardest missing drivers | IPA (mobile data), CAMSS for waipio (camera), panel, audio card |
 
@@ -84,7 +85,7 @@ Verified upstream coverage in the pinned tree (`linux-mainline/`):
 | Area | Driver | Wiring | Hardware | % | Why it is not higher |
 |---|---|---|---|---|---|
 | Build and packaging tooling | 100 | 90 | 0 | 67 | M0 proved the boot-image path; the `vendor_boot` + dtbo path has never run |
-| DT delivery through Motorola ABL | 95 | 90 | 0 | 65 | mechanism complete and the DTB builds with the right msm-id; ABL behaviour unknown — this is the go/no-go |
+| DT delivery through Motorola ABL | 95 | 90 | 0 | 65 | packaging verified and the DTB builds with the right ids and symbols; hardware testing shows ABL still does not reach userspace, and a control run proved our DTB is not the cause |
 | Core SoC platform | 90 | 60 | 0 | 54 | cape deltas and regulators wired; OPP/icc/cpufreq board policy missing |
 | Storage (UFS + inline crypto) | 100 | 90 | 0 | 67 | `sm8475-qmp-ufs-phy` node written, unbuilt |
 | USB gadget / adb | 95 | 85 | 0 | 64 | HS-only `dwc3` + eUSB2 node written, unbuilt |
@@ -296,8 +297,14 @@ board in public has mobile data or camera today.
 
 ## Open risks
 
-1. **ABL DT handling.** Unknown, decisive, and cheap to answer — do it before
-   any driver work.
+1. **ABL DT handling.** Still unknown, and no longer cheap: three flashes on
+   2026-12-17 all fell back to the bootloader before userspace, and a control
+   run with the stock LineageOS DTB failed identically, so the DTB is not the
+   variable being tested. Before this can be answered the image needs a
+   matched baseline (stock Motorola `boot`/`vendor_boot` for the installed
+   build, or a real LineageOS install) *and* a way to see output — the
+   `simplefb` console produced nothing on screen. Details in
+   [README.md](README.md) under M2.
 2. **Panel.** Two SKUs, no upstream driver, DSC 144 Hz command mode. The most
    likely place a working-but-headless port stays headless.
 3. **Sensors.** No upstream precedent for SSC; may force AP-side drivers or

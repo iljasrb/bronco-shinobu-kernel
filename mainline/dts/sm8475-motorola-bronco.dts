@@ -33,11 +33,16 @@
 	compatible = "motorola,bronco", "qcom,sm8475";
 	chassis-type = "handset";
 
-	/* Matches the stock base DTB: SoC id, no board restriction. */
+	/* Matches the stock base DTB in vendor_boot.img exactly. */
 	qcom,msm-id = <QCOM_ID_SM8475 0x10000>;
-	qcom,board-id;
+	qcom,board-id = <0 0>;
 
-	chosen {
+	/*
+	 * Motorola's ABL refuses to apply a dtbo unless the base DTB carries a
+	 * symbol named qcom_tzlog. The label may sit on any node and needs no
+	 * properties (upstream does the same for sm8550).
+	 */
+	qcom_tzlog: chosen {
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;

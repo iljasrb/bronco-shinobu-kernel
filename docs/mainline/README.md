@@ -94,29 +94,53 @@ pinned clang and repacks the stock boot image:
 M0 used a stand-in DTB (`qcom/sm8450-qrd.dtb`), written next to the image
 as `out-mainline/dtb-mainline.dtb`. M1/M2 replace it with the bronco DTB.
 
-M1 — DTS skeleton. **Written, pending first build.** `mainline/dts/sm8475.dtsi`
+M1 — DTS skeleton. **Builds as of 2026-12-17.** `mainline/dts/sm8475.dtsi`
 (sm8450 base + cape deltas: eUSB2 PHY, SM8475 UFS PHY, `qcom,sm8475-*`
 clock compatibles, SM8475 GPU OPP table) and
 `mainline/dts/sm8475-motorola-bronco.dts` (from the downstream
 `cape-bronco-*` DTS in `kernel-devicetrees/qcom/`), with
-`qcom,msm-id = <QCOM_ID_SM8475 0x10000>` matching the stock base DTB, an empty
-`qcom,board-id` (the stock base DTB actually carries `<0 0>`, so this is a
-value to align before flashing — see [roadmap.md](roadmap.md)), `simplefb` at
+`qcom,msm-id = <QCOM_ID_SM8475 0x10000>` and `qcom,board-id = <0 0>`, the
+exact pair the stock base DTB in `vendor_boot.img` carries (the board-id was
+an empty property until this was checked against the real blob), `simplefb` at
 the stock splash region
 `0xb8000000` (1080x2412), UFS, USB 2.0 gadget, gt9916P touch on SPI4,
-gpio-keys and pmic-glink USB-C. Two small driver patches live in
-`mainline/patches/`: `goodix,gt9916P` support (0001) and the SM8475 TLMM
-pinctrl driver (0002) — both verified `git apply --check` against pristine
-7.3.8. Goal: enumerate as much as possible.
+gpio-keys and pmic-glink USB-C. Three patches live in `mainline/patches/`:
+`goodix,gt9916P` support (0001), the SM8475 TLMM pinctrl driver (0002) and the
+`arch_timer` label ABL wants (0003). The kernel builds and the bronco DTB
+compiles to 146,310 B with `__symbols__` present. Goal: enumerate as much as
+possible.
 
-M2 — Go/no-go on hardware. **Packaging written, pending build + hardware.**
-`mainline/build.sh` now builds only `qcom/sm8475-motorola-bronco.dtb`,
-repacks the stock header-v4 `boot.img` with the mainline Image, repacks the
-stock `vendor_boot.img` swapping only its DTB blob for the bronco DTB, and
-writes the empty 24 MB `dtbo.img` (see the boot contract above). Flash all
-three, built with `simplefb` console. Success = kernel messages on screen
-and USB/adb up. Failure (silent hang) = ABL is clobbering the DT → port
-`uniLoader` (SM8450 target already exists) so the DT never leaves our control.
+M2 — Go/no-go on hardware. **Attempted 2026-12-17; inconclusive — the payload
+never ran, and the DTB turned out not to be the reason.** `mainline/build.sh`
+builds only `qcom/sm8475-motorola-bronco.dtb`, repacks the stock header-v4
+`boot.img` with the mainline Image, repacks the stock `vendor_boot.img`
+swapping only its DTB blob, and writes the empty 24 MB `dtbo.img`.
+
+What was tried on an unlocked bronco (`securestate: flashing_unlocked`), slot
+`_a`, three flashes:
+
+1. Our `boot` + our `vendor_boot` (bronco DTB) + empty `dtbo`. Result: the
+   Motorola splash for well under a second, then the bootloader's fastboot
+   screen; `slot-successful:_a` stays `no`.
+2. Same, after adding what upstream found ABL needs before it will apply a
+   dtbo (`arm64: dts: qcom: sm8550: Fix DTBO boot failure`, Feb 2026): a
+   `qcom_tzlog` symbol, an `arch_timer` label on the timer node, and — the
+   part we had wrong — **`__symbols__` in the blob at all**, which upstream
+   never emits because it does not build its DTBs with `dtc -@`. Patch `0003`
+   plus `DTC_FLAGS=-@` in `build.sh` fix all three; the DTB grew 108,332 →
+   146,310 B and the two symbols are present. Result: identical failure.
+3. Control: the stock `vendor_boot.img` restored untouched (its own DTB, its
+   own vendor ramdisk) and only our Image left in `boot`. Result: **identical
+   failure**, so our DTB is not the blocker.
+
+The phone was recovered with `fastboot --set-active=b` (slot `_b` still held a
+working system). Conclusion: with `inputs/` pinned to LineageOS images on a
+phone running Motorola firmware, a failed boot cannot be attributed — the
+LineageOS boot ramdisk has no matching system to start, and nothing in the
+image gives us a console. The ABL question needs a matched baseline first:
+either the stock `boot.img`/`vendor_boot.img` for the installed build, or a
+real LineageOS install to test against. Until then M2 stays unanswered, and
+the DTB-delivery design is neither confirmed nor refuted.
 
 M3 — Core drivers. Display (DPU/DSI + panel driver, see r8q's panel work),
 Adreno 730, touch controller, USB-C/charger, WiFi/BT (WCN6855), suspend.

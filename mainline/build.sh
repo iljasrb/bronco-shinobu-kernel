@@ -135,8 +135,12 @@ configure() {
 build() {
     # qcom/sm8475-motorola-bronco.dtb is not in the qcom Makefile; the
     # top-level %.dtb rule builds it from the copied source regardless.
+    #
+    # DTC_FLAGS=-@ makes dtc emit __symbols__. Motorola's ABL looks up the
+    # qcom_tzlog and arch_timer labels there before it applies a dtbo; without
+    # the section it fails straight back to the bootloader menu.
     make -C "$linux_dir" O="$out_dir" ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-        -j"$jobs" Image "$MAINLINE_DTB"
+        -j"$jobs" DTC_FLAGS="-@" Image "$MAINLINE_DTB"
 }
 
 check_image_size() {

@@ -1,0 +1,273 @@
+name: mainline
+
+# Builds the mainline (upstream Linux 7.x) product far enough to prove that the
+# bronco DTS, mainline/patches/ and mainline/bronco.config still compile: only
+# Image and qcom/sm8475-motorola-bronco.dtb, nothing packaged.
+#
+# The repack half of mainline/build.sh is deliberately not run here. It needs
+# inputs/boot.img and inputs/vendor_boot.img, sha256-pinned LineageOS downloads
+# (BOOT_IMAGE_URL / VENDOR_BOOT_IMAGE_URL in mainline/sources.env) that are
+# dated mirror artifacts: a 404 on the mirror would fail this job for a reason
+# that has nothing to do with the kernel, and the three files this workflow
+# uploads are not the packaged images anyway. The steps below therefore mirror
+# fetch_linux / prepare_linux / configure / build from mainline/build.sh one
+# step at a time; "Check mirrored build steps" fails the job if those commands
+# change in the script, so the two cannot drift apart silently.
+#
+# flake.nix is not used: the devShell provides nixpkgs' gcc and the host tools
+# but no AOSP clang, and this product is pinned to clang-r596125 (LLVM 22.0.2,
+# see docs/toolchain.md) because LLVM 23 cannot build upstream 7.3. Host
+# dependencies come from apt exactly like the vendor workflows; the pinned
+# prebuilt is fetched from googlesource and cached between runs, as is ccache.
+
+on:
+  push:
+    paths:
+      - 'mainline/**'
+      - 'docs/mainline/**'
+      - '.github/workflows/mainline.yml'
+  pull_request:
+    paths:
+      - 'mainline/**'
+      - 'docs/mainline/**'
+      - '.github/workflows/mainline.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mainline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # Same ceiling as the vendor workflow. The pinned clang fetch and the
+    # kernel compile are the long poles; a ccache hit shortens the latter.
+    timeout-minutes: 120
+    env:
+      OUT_DIR: out-mainline
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      # File mtimes are not a reliable compiler identity across cache restore;
+      # hash the compiler instead so a restored ccache still hits.
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check mirrored build steps
+        run: |
+          fragments=(
+            'ARCH=arm64 LLVM=1 defconfig'
+            'scripts/kconfig/merge_config.sh'
+            'ARCH=arm64 LLVM=1 olddefconfig'
+            'Image "$MAINLINE_DTB"'
+            'git -C "$linux_dir" apply --check "$patch"'
+            'git -C "$linux_dir" apply "$patch"'
+            'install -m 0644 "$dts" "$linux_dir/arch/arm64/boot/dts/qcom/"'
+            'git -C "$linux_dir" fetch --filter=blob:none --depth 1 origin "$LINUX_REVISION"'
+            'CONFIG_ARCH_QCOM=y'
+          )
+          for fragment in "${fragments[@]}"; do
+            grep -Fq -- "$fragment" mainline/build.sh || {
+              printf 'mainline/build.sh no longer contains: %s\n' "$fragment" >&2
+              printf 'update .github/workflows/mainline.yml to match it\n' >&2
+              exit 1
+            }
+          done
+
+      - name: Load source pins
+        id: pins
+        run: |
+          source mainline/sources.env
+          printf 'clangRevision=%s\n' "$ANDROID_CLANG_REVISION" >> "$GITHUB_OUTPUT"
+          printf 'linuxRevision=%s\n' "$LINUX_REVISION" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        run: |
+          timeout --kill-after=30s 10m sudo apt-get -o Acquire::Retries=3 update
+          timeout --kill-after=30s 10m sudo apt-get -o Acquire::Retries=3 install \
+            -y --no-install-recommends bc bison ccache cpio flex libelf-dev \
+            libssl-dev make perl pkg-config python3 python-is-python3 zlib1g-dev
+
+      - name: Cache pinned clang prebuilt
+        uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: tools/android-clang
+          key: android-clang-${{ steps.pins.outputs.clangRevision }}
+
+      - name: Cache ccache
+        uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: .ccache
+          key: mainline-ccache-${{ steps.pins.outputs.clangRevision }}-${{ steps.pins.outputs.linuxRevision }}-${{ hashFiles('mainline/bronco.config', 'mainline/patches/*.patch', 'mainline/dts/*') }}
+          restore-keys: |
+            mainline-ccache-${{ steps.pins.outputs.clangRevision }}-${{ steps.pins.outputs.linuxRevision }}-
+            mainline-ccache-${{ steps.pins.outputs.clangRevision }}-
+
+      - name: Fetch pinned clang prebuilt
+        run: |
+          source mainline/sources.env
+          if [[ -x "$ANDROID_CLANG_PATH/bin/clang" ]]; then
+            printf 'Using cached %s\n' "$ANDROID_CLANG_PATH"
+            "$ANDROID_CLANG_PATH/bin/clang" --version | head -n1
+            exit 0
+          fi
+          # Same fetch as ensure_clang() in mainline/build.sh: one commit of a
+          # blob-filtered sparse clone, so only clang-r596125/ is materialised.
+          repository_dir=tools/android-clang
+          mkdir -p "$repository_dir"
+          git -C "$repository_dir" init -q
+          git -C "$repository_dir" remote get-url origin >/dev/null 2>&1 ||
+            git -C "$repository_dir" remote add origin "$ANDROID_CLANG_REPOSITORY"
+          git -C "$repository_dir" fetch --filter=blob:none --depth 1 origin \
+            "$ANDROID_CLANG_REVISION"
+          git -C "$repository_dir" sparse-checkout set "$ANDROID_CLANG_DIRECTORY"
+          git -C "$repository_dir" checkout --detach FETCH_HEAD
+          "$ANDROID_CLANG_PATH/bin/clang" --version | head -n1
+
+      - name: Fetch pinned Linux tree
+        run: |
+          source mainline/sources.env
+          if [[ ! -d "$LINUX_DIRECTORY/.git" ]]; then
+            mkdir -p "$LINUX_DIRECTORY"
+            git -C "$LINUX_DIRECTORY" init -q
+            git -C "$LINUX_DIRECTORY" remote add origin "$LINUX_REPOSITORY"
+          fi
+          git -C "$LINUX_DIRECTORY" fetch --filter=blob:none --depth 1 origin \
+            "$LINUX_REVISION"
+          git -C "$LINUX_DIRECTORY" checkout --detach FETCH_HEAD
+          [[ "$(git -C "$LINUX_DIRECTORY" rev-parse HEAD)" == "$LINUX_REVISION" ]] || {
+            printf 'fetched revision does not match the pin for %s\n' "$LINUX_DIRECTORY" >&2
+            exit 1
+          }
+
+      - name: Apply bronco patches and install the bronco DTS
+        run: |
+          source mainline/sources.env
+          linux_dir="$PWD/$LINUX_DIRECTORY"
+          patch_dir="$PWD/mainline/patches"
+          dts_dir="$PWD/mainline/dts"
+
+          [[ "$(git -C "$linux_dir" rev-parse HEAD)" == "$LINUX_REVISION" ]] || {
+            printf '%s is not at %s\n' "$LINUX_DIRECTORY" "$LINUX_REVISION" >&2
+            exit 1
+          }
+          for patch in "$patch_dir"/*.patch; do
+            [[ -f "$patch" ]] || continue
+            printf 'Applying %s\n' "$(basename "$patch")"
+            git -C "$linux_dir" apply --check "$patch"
+            git -C "$linux_dir" apply "$patch"
+          done
+          for dts in "$dts_dir"/*.dts "$dts_dir"/*.dtsi; do
+            [[ -f "$dts" ]] || continue
+            install -m 0644 "$dts" "$linux_dir/arch/arm64/boot/dts/qcom/"
+          done
+
+      - name: Configure
+        run: |
+          source mainline/sources.env
+          # Kconfig resolves CC_VERSION_TEXT through scripts/cc-version.sh, so
+          # the pinned clang has to be on PATH for defconfig as well.
+          export PATH="$PWD/$ANDROID_CLANG_PATH/bin:$PATH"
+          clang --version | head -n1
+
+          linux_dir="$PWD/$LINUX_DIRECTORY"
+          out_dir="$PWD/$OUT_DIR"
+          mkdir -p "$out_dir"
+          rm -f "$out_dir/.config"
+          make -C "$linux_dir" O="$out_dir" ARCH=arm64 LLVM=1 defconfig >/dev/null
+          KCONFIG_CONFIG="$out_dir/.config" "$linux_dir/scripts/kconfig/merge_config.sh" \
+            -m -y "$out_dir/.config" "$PWD/mainline/bronco.config" >/dev/null
+          make -C "$linux_dir" O="$out_dir" ARCH=arm64 LLVM=1 olddefconfig >/dev/null
+
+          # The fragment is silently dropped if it stops applying, and
+          # PINCTRL_SM8475 only exists once mainline/patches/0002 applied.
+          symbols=(
+            'CONFIG_ARCH_QCOM=y'
+            'CONFIG_PINCTRL_SM8475=y'
+            'CONFIG_LOCALVERSION="-bronco-mainline"'
+          )
+          for symbol in "${symbols[@]}"; do
+            grep -qxF -- "$symbol" "$out_dir/.config" || {
+              printf '%s is missing from .config after the merge\n' "$symbol" >&2
+              exit 1
+            }
+          done
+
+      - name: Build Image and the bronco DTB
+        run: |
+          source mainline/sources.env
+          export PATH="$PWD/$ANDROID_CLANG_PATH/bin:$PATH"
+          clang --version | head -n1
+          # Only the one DTB: qcom/sm8475-motorola-bronco.dtb is not in the qcom
+          # Makefile, the top-level %.dtb rule builds it from the copied source.
+          make -C "$PWD/$LINUX_DIRECTORY" O="$PWD/$OUT_DIR" ARCH=arm64 LLVM=1 \
+            LLVM_IAS=1 -j"$(nproc)" CC="ccache clang" Image "$MAINLINE_DTB"
+          ccache --show-stats
+
+      - name: Verify the DTB msm-id
+        run: |
+          source mainline/sources.env
+          dtb="$PWD/$OUT_DIR/arch/arm64/boot/dts/$MAINLINE_DTB"
+          # O= builds put the host tools, dtc included, in the output tree.
+          dtc="$PWD/$OUT_DIR/scripts/dtc/dtc"
+          [[ -f "$dtb" ]] || { printf 'DTB is missing at %s\n' "$dtb" >&2; exit 1; }
+          [[ -x "$dtc" ]] || { printf 'kernel dtc is missing at %s\n' "$dtc" >&2; exit 1; }
+
+          "$dtc" -I dtb -O dts -o "$RUNNER_TEMP/bronco.dts" "$dtb"
+
+          # Motorola ABL picks the DTB by qcom,msm-id. QCOM_ID_SM8475 is 530 in
+          # include/dt-bindings/arm/qcom,ids.h and the stock base DTB in
+          # vendor_boot.img carries <530 0x10000>.
+          if ! grep -m1 -F 'qcom,msm-id' "$RUNNER_TEMP/bronco.dts" > "$RUNNER_TEMP/msm-id.txt"; then
+            printf 'qcom,msm-id is missing from the decompiled DTB\n' >&2
+            exit 1
+          fi
+          read -r -a cells <<< "$(sed 's/.*<//; s/>.*//' "$RUNNER_TEMP/msm-id.txt")"
+          if (( ${#cells[@]} != 2 )) ||
+             (( ${cells[0]:-0} != 530 )) ||
+             (( ${cells[1]:-0} != 0x10000 )); then
+            printf 'unexpected qcom,msm-id: %s\n' "$(cat "$RUNNER_TEMP/msm-id.txt")" >&2
+            exit 1
+          fi
+          printf 'qcom,msm-id = <%s %s> as expected\n' "${cells[0]}" "${cells[1]}"
+
+          # Guards against verifying some other board's DTB by accident.
+          grep -qF 'motorola,bronco' "$RUNNER_TEMP/bronco.dts" || {
+            printf 'the DTB does not carry the motorola,bronco compatible\n' >&2
+            exit 1
+          }
+
+      - name: Record the kernel release string
+        run: |
+          source mainline/sources.env
+          export PATH="$PWD/$ANDROID_CLANG_PATH/bin:$PATH"
+          release="$(make -C "$PWD/$LINUX_DIRECTORY" O="$PWD/$OUT_DIR" \
+            ARCH=arm64 LLVM=1 -s kernelrelease)"
+          # Keep only the last line in case Kbuild chattered before it.
+          release="${release##*$'\n'}"
+          [[ -n "$release" ]] || { printf 'empty kernelrelease\n' >&2; exit 1; }
+          printf '%s\n' "$release" > "$PWD/$OUT_DIR/kernel-release.txt"
+          printf 'kernel release: %s\n' "$release"
+          {
+            printf '### mainline build\n\n'
+            printf -- '- kernel release: `%s`\n' "$release"
+            printf -- '- DTB: `%s`, `qcom,msm-id = <530 0x10000>`\n' "$MAINLINE_DTB"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mainline-build
+          # sm8475-motorola-bronco.dtb is $MAINLINE_DTB from mainline/sources.env;
+          # if-no-files-found turns a renamed pin into a failure here instead of
+          # an empty upload.
+          path: |
+            ${{ env.OUT_DIR }}/arch/arm64/boot/Image
+            ${{ env.OUT_DIR }}/arch/arm64/boot/dts/qcom/sm8475-motorola-bronco.dtb
+            ${{ env.OUT_DIR }}/kernel-release.txt
+          if-no-files-found: error
