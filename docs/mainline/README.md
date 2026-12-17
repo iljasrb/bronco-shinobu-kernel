@@ -1,7 +1,8 @@
 # Mainline Linux on bronco (SM8475)
 
 Status: M0 builds. M1/M2 (bronco DTS + DTB delivery) are written but not yet
-compiled or hardware-tested. Nothing here is a working product yet.
+compiled or hardware-tested. Nothing here is a working product yet. Per-area
+progress, what exists and what is missing: [roadmap.md](roadmap.md).
 
 "Mainline" in this document means the upstream kernel from
 `git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git` (stable line
@@ -98,8 +99,10 @@ M1 — DTS skeleton. **Written, pending first build.** `mainline/dts/sm8475.dtsi
 clock compatibles, SM8475 GPU OPP table) and
 `mainline/dts/sm8475-motorola-bronco.dts` (from the downstream
 `cape-bronco-*` DTS in `kernel-devicetrees/qcom/`), with
-`qcom,msm-id = <QCOM_ID_SM8475 0x10000>` and an empty `qcom,board-id`
-(mirroring the stock base DTB), `simplefb` at the stock splash region
+`qcom,msm-id = <QCOM_ID_SM8475 0x10000>` matching the stock base DTB, an empty
+`qcom,board-id` (the stock base DTB actually carries `<0 0>`, so this is a
+value to align before flashing — see [roadmap.md](roadmap.md)), `simplefb` at
+the stock splash region
 `0xb8000000` (1080x2412), UFS, USB 2.0 gadget, gt9916P touch on SPI4,
 gpio-keys and pmic-glink USB-C. Two small driver patches live in
 `mainline/patches/`: `goodix,gt9916P` support (0001) and the SM8475 TLMM
