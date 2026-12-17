@@ -38,6 +38,20 @@
 	qcom,board-id = <0 0>;
 
 	/*
+	 * Upstream carries the memory placeholder as memory@a0000000; both the
+	 * vendor DTS and the device tree actually running on bronco have a bare
+	 * /memory with a zero reg, which the bootloader fills in. Match that
+	 * path so ABL patches the node it knows about.
+	 */
+	/delete-node/ memory@a0000000;
+
+	/* Filled in by the bootloader, exactly as in the vendor DTS. */
+	memory {
+		device_type = "memory";
+		reg = <0 0 0 0>;
+	};
+
+	/*
 	 * Motorola's ABL refuses to apply a dtbo unless the base DTB carries a
 	 * symbol named qcom_tzlog. The label may sit on any node and needs no
 	 * properties (upstream does the same for sm8550).

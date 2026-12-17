@@ -1103,7 +1103,10 @@ static void banner(void)
  * kernel panic ("Attempted to kill init"). */
 static __attribute__((noreturn)) void relay_forever(void)
 {
-	int was_configured = 0;
+	/* Start from the state we are in: the history was just replayed when
+	 * ttyGS0 was opened, so a second full replay right away would only
+	 * duplicate it. Later transitions (re-plug) do trigger one. */
+	int was_configured = usb_is_configured();
 	long last_check = x_mono_ms();
 
 	for (;;) {
